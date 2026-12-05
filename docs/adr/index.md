@@ -19,7 +19,7 @@ Moreover, maintaining this documentation aims at:
 
 ## Usage
 
-This website is automatically updated after a change on the `master` branch of the project's Git repository.
+This website is automatically updated after a change on the `main` branch of the project's Git repository.
 In fact, the developers manage this documentation directly with markdown files located next to their code, so it is more convenient for them to keep it up-to-date.
 You can browse the ADRs by using the left menu or the search bar.
 
