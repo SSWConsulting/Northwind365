@@ -1,4 +1,4 @@
-﻿namespace Northwind.Application.Common.Interfaces;
+namespace Northwind.Application.Common.Interfaces;
 
 public interface ICsvBuilder
 {

@@ -1,5 +1,4 @@
-﻿using Northwind.Application.Customers.EventHandlers;
-using System.Threading.Tasks;
+using Northwind.Application.UseCases.Customers.EventHandlers;
 
 namespace Northwind.Application.Common.Interfaces;
 

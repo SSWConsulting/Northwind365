@@ -1,6 +1,3 @@
-﻿using System.Reflection;
-using AutoMapper;
-using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Northwind.Application.Common.Behaviours;
 
@@ -10,17 +7,21 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        var thisAssembly = typeof(DependencyInjection).Assembly;
-        services.AddAutoMapper(thisAssembly);
+        var applicationAssembly = typeof(DependencyInjection).Assembly;
+
+        services.AddValidatorsFromAssembly(applicationAssembly, includeInternalTypes: true);
+
         services.AddMediatR(config =>
         {
-            config.RegisterServicesFromAssembly(thisAssembly);
-            config.AddOpenBehavior(typeof(UnhandledExceptionBehavior<,>));
-            config.AddOpenBehavior(typeof(ValidationBehavior<,>));
-            config.AddOpenBehavior(typeof(PerformanceBehavior<,>));
+            config.RegisterServicesFromAssembly(applicationAssembly);
+
+            // NOTE: MediatR does not auto-register request pre-processors during assembly scanning
+            config.AddOpenRequestPreProcessor(typeof(LoggingBehaviour<>));
+
+            config.AddOpenBehavior(typeof(UnhandledExceptionBehaviour<,>));
+            config.AddOpenBehavior(typeof(ValidationErrorOrResultBehavior<,>));
+            config.AddOpenBehavior(typeof(PerformanceBehaviour<,>));
         });
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(PerformanceBehavior<,>));
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
         return services;
     }
