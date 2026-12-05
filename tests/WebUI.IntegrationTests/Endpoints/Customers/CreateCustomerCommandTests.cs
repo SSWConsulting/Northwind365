@@ -135,6 +135,22 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
     }
 
     [Fact]
+    public async Task Command_WithEmptyRegion_ShouldCreateCustomer()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = ValidCommand() with { Region = "" };
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/customers", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var customer = await GetQueryable<Customer>().SingleAsync(CancellationToken);
+        customer.Address.Region.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Command_WithEmptyBody_ShouldReturnValidationProblemForEveryRequiredField()
     {
         // Arrange
