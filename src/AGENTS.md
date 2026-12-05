@@ -30,7 +30,7 @@ dotnet ef migrations add YourMigration --context NorthwindIdentityDbContext --pr
 dotnet ef migrations has-pending-model-changes --context NorthwindDbContext --project ./src/Infrastructure --startup-project ./src/WebUI
 ```
 
-Migrations apply through the Aspire `MigrationService` (Identity first, then Northwind), never at WebUI startup. Both contexts share one database and the `__EFMigrationsHistory` table. `NorthwindDbContext` and `NorthwindIdentityDbContext` constructors take only `DbContextOptions<T>` because Aspire pools contexts; add interceptors in `AddInfrastructure`, not in constructors.
+Migrations apply through the Aspire `MigrationService` (Identity first, then Northwind), never at WebUI startup. Both contexts share one database and the `__EFMigrationsHistory` table. `NorthwindDbContext` and `NorthwindIdentityDbContext` constructors take only `DbContextOptions<T>`; add interceptors in `AddInfrastructure`, not in constructors. `NorthwindDbContext` is registered with `AddDbContext` (not pooled) so its interceptors are resolved from the request's scope.
 
 ## Commands (Create/Update/Delete)
 

@@ -24,6 +24,9 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
+    // First, so it also covers errors from the middleware below
+    app.UseExceptionHandler();
+
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
@@ -47,7 +50,6 @@ app.MapProductEndpoints();
 app.UseEventualConsistencyMiddleware();
 
 app.MapDefaultEndpoints();
-app.UseExceptionHandler();
 
 app.MapFallbackToFile("index.html");
 

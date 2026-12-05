@@ -27,37 +27,39 @@ public class EventualConsistencyMiddleware
                 value is not Queue<IDomainEvent> { Count: > 0 } domainEvents)
                 return;
 
-            var attempted = new List<IDomainEvent>();
+            var raisedByRequest = domainEvents.ToArray();
+            var isRetry = false;
             var strategy = dbContext.Database.CreateExecutionStrategy();
             await strategy.ExecuteInTransactionAsync(async () =>
             {
-                // A retry runs in a new transaction, so the events of the failed attempt go first again
-                var pending = attempted.Concat(domainEvents).ToList();
-                attempted.Clear();
-                domainEvents.Clear();
-                foreach (var domainEvent in pending)
-                    domainEvents.Enqueue(domainEvent);
+                // A retry follows a rollback, so it starts again from the request's own events, without what
+                // the failed attempt's handlers queued or left in the change tracker
+                if (isRetry)
+                {
+                    dbContext.ChangeTracker.Clear();
+                    domainEvents.Clear();
+                    foreach (var domainEvent in raisedByRequest)
+                        domainEvents.Enqueue(domainEvent);
+                }
 
-                await PublishEvents(domainEvents, attempted, publisher);
+                isRetry = true;
+
+                await PublishEvents(domainEvents, publisher);
             },
-            // Whether a failed commit went through is unknown, so handlers run again (at-least-once)
+            // Whether a failed commit went through is unknown, so the handlers run again (at-least-once)
             verifySucceeded: () => Task.FromResult(false));
         });
 
         await _next(context);
     }
 
-    private static async Task PublishEvents(Queue<IDomainEvent> domainEvents, List<IDomainEvent> attempted,
-        IPublisher publisher)
+    private static async Task PublishEvents(Queue<IDomainEvent> domainEvents, IPublisher publisher)
     {
         try
         {
             // Handlers can raise further events, which join the same queue
             while (domainEvents.TryDequeue(out var nextEvent))
-            {
-                attempted.Add(nextEvent);
                 await publisher.Publish(nextEvent);
-            }
         }
         // ReSharper disable once RedundantCatchClause
         catch (EventualConsistencyException)

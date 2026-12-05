@@ -32,7 +32,7 @@ jobs:
       run: dotnet build Northwind.slnx --no-restore --configuration Release
 
     - name: Test
-      run: dotnet test --no-build --no-restore --configuration Release -- --report-xunit-trx
+      run: dotnet test --no-build --no-restore --configuration Release -- --report-junit --report-junit-filename test-result.xml
 
     - name: Test Report
       uses: test-summary/action@v2

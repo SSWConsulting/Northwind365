@@ -6,8 +6,8 @@ Testing patterns across the integration, unit and architecture test projects.
 
 Pass the project as a positional path: `dotnet test tests/<Project>`. `dotnet test --project ...` does not work, because the repo's `global.json` does not select the Microsoft Testing Platform (MTP) runner.
 
-- `tests/Architecture.Tests` and `tests/Domain.UnitTests` use the MTP runner (`UseMicrosoftTestingPlatformRunner`).
-- `tests/WebUI.IntegrationTests` is a VSTest project. It needs Docker and starts the SQL Server image named in `Common/Infrastructure/Database/SqlServerContainer.cs` (the same tag as `tools/AppHost`, so one image is pulled).
+- All three test projects use the MTP runner (`UseMicrosoftTestingPlatformRunner`). Runner options go after `--`, for example `dotnet test tests/Domain.UnitTests -- --filter-class "*CustomerTests"`.
+- `tests/WebUI.IntegrationTests` needs Docker and starts the SQL Server image named in `Common/Infrastructure/Database/SqlServerContainer.cs` (the same tag as `tools/AppHost`, so one image is pulled).
 
 ## Shared Conventions
 
