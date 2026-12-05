@@ -133,6 +133,23 @@ public class CreateProductCommandTests(TestingDatabaseFixture fixture) : Integra
     }
 
     [Fact]
+    public async Task Command_WithNegativeUnitPrice_ShouldReturnValidationProblemKeyedByPropertyName()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = new CreateProductCommand("Coffee", -0.01m, null, null, false);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/products", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["UnitPrice"]);
+        (await GetQueryable<Product>().AnyAsync(CancellationToken)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Command_WithNumberSentAsString_ShouldReturnBadRequest()
     {
         // Arrange

@@ -34,20 +34,24 @@ public class Product : AggregateRoot<ProductId>
     public static Product Create(string productName, CategoryId? categoryId, SupplierId? supplierId,
         decimal? unitPrice, bool discontinued)
     {
-        var product = new Product { UnitPrice = unitPrice };
+        var product = new Product();
 
-        product.UpdateProduct(productName, categoryId, supplierId, discontinued);
+        product.UpdateProduct(productName, categoryId, supplierId, unitPrice, discontinued);
 
         return product;
     }
 
     public void UpdateProduct(string productName, CategoryId? categoryId, SupplierId? supplierId,
-        bool discontinued)
+        decimal? unitPrice, bool discontinued)
     {
         ThrowIfNullOrWhiteSpace(productName);
+        if (unitPrice is { } price)
+            ThrowIfNegative(price, nameof(unitPrice));
+
         ProductName = productName;
         CategoryId = categoryId;
         SupplierId = supplierId;
+        UnitPrice = unitPrice;
         Discontinued = discontinued;
     }
 

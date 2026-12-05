@@ -24,6 +24,7 @@ internal sealed class UpdateProductCommandHandler(INorthwindDbContext dbContext)
             request.ProductName,
             request.CategoryId is { } categoryId ? CategoryId.From(categoryId) : null,
             request.SupplierId is { } supplierId ? SupplierId.From(supplierId) : null,
+            request.UnitPrice,
             request.Discontinued);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -37,5 +38,6 @@ internal sealed class UpdateProductCommandValidator : AbstractValidator<UpdatePr
     public UpdateProductCommandValidator()
     {
         RuleFor(x => x.ProductName).NotEmpty().MaximumLength(Product.ProductNameMaxLength);
+        RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0);
     }
 }
