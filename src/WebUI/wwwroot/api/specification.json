@@ -1,6 +1,5 @@
 {
-  "x-generator": "NSwag v14.0.0.0 (NJsonSchema v11.0.0.0 (Newtonsoft.Json v13.0.0.0))",
-  "openapi": "3.0.0",
+  "openapi": "3.0.4",
   "info": {
     "title": "Northwind Traders API",
     "version": "1.0.0"
@@ -13,7 +12,6 @@
         ],
         "operationId": "PostApiAuthRegister",
         "requestBody": {
-          "x-name": "registration",
           "content": {
             "application/json": {
               "schema": {
@@ -21,16 +19,16 @@
               }
             }
           },
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK"
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -51,23 +49,18 @@
             "name": "useCookies",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "nullable": true
-            },
-            "x-position": 2
+              "type": "boolean"
+            }
           },
           {
             "name": "useSessionCookies",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "nullable": true
-            },
-            "x-position": 3
+              "type": "boolean"
+            }
           }
         ],
         "requestBody": {
-          "x-name": "login",
           "content": {
             "application/json": {
               "schema": {
@@ -75,11 +68,11 @@
               }
             }
           },
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -98,7 +91,6 @@
         ],
         "operationId": "PostApiAuthRefresh",
         "requestBody": {
-          "x-name": "refreshRequest",
           "content": {
             "application/json": {
               "schema": {
@@ -106,11 +98,11 @@
               }
             }
           },
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -118,6 +110,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         }
       }
@@ -132,34 +127,30 @@
           {
             "name": "userId",
             "in": "query",
+            "required": true,
             "schema": {
-              "type": "string",
-              "nullable": true
-            },
-            "x-position": 1
+              "type": "string"
+            }
           },
           {
             "name": "code",
             "in": "query",
+            "required": true,
             "schema": {
-              "type": "string",
-              "nullable": true
-            },
-            "x-position": 2
+              "type": "string"
+            }
           },
           {
             "name": "changedEmail",
             "in": "query",
             "schema": {
-              "type": "string",
-              "nullable": true
-            },
-            "x-position": 3
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "401": {
+            "description": "Unauthorized"
           }
         }
       }
@@ -171,7 +162,6 @@
         ],
         "operationId": "PostApiAuthResendConfirmationEmail",
         "requestBody": {
-          "x-name": "resendRequest",
           "content": {
             "application/json": {
               "schema": {
@@ -179,11 +169,21 @@
               }
             }
           },
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -195,7 +195,6 @@
         ],
         "operationId": "PostApiAuthForgotPassword",
         "requestBody": {
-          "x-name": "resetRequest",
           "content": {
             "application/json": {
               "schema": {
@@ -203,16 +202,16 @@
               }
             }
           },
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK"
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -229,7 +228,6 @@
         ],
         "operationId": "PostApiAuthResetPassword",
         "requestBody": {
-          "x-name": "resetRequest",
           "content": {
             "application/json": {
               "schema": {
@@ -237,16 +235,16 @@
               }
             }
           },
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "OK"
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -263,7 +261,6 @@
         ],
         "operationId": "PostApiAuthManage2fa",
         "requestBody": {
-          "x-name": "tfaRequest",
           "content": {
             "application/json": {
               "schema": {
@@ -271,11 +268,11 @@
               }
             }
           },
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -285,9 +282,9 @@
             }
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -295,7 +292,7 @@
             }
           },
           "404": {
-            "description": ""
+            "description": "Not Found"
           }
         }
       }
@@ -308,7 +305,7 @@
         "operationId": "GetApiAuthManageInfo",
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -318,9 +315,9 @@
             }
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -328,7 +325,7 @@
             }
           },
           "404": {
-            "description": ""
+            "description": "Not Found"
           }
         }
       },
@@ -338,7 +335,6 @@
         ],
         "operationId": "PostApiAuthManageInfo",
         "requestBody": {
-          "x-name": "infoRequest",
           "content": {
             "application/json": {
               "schema": {
@@ -346,11 +342,11 @@
               }
             }
           },
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -360,9 +356,9 @@
             }
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -370,7 +366,7 @@
             }
           },
           "404": {
-            "description": ""
+            "description": "Not Found"
           }
         }
       }
@@ -383,20 +379,7 @@
         "operationId": "GetCategoriesList",
         "responses": {
           "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CategoryLookupDto"
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -405,10 +388,13 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -426,7 +412,7 @@
         "operationId": "GetCustomersList",
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -436,19 +422,12 @@
             }
           },
           "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomersListVm"
-                }
-              }
-            }
+            "description": "Not Found"
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -463,7 +442,6 @@
         ],
         "operationId": "CreateCustomer",
         "requestBody": {
-          "x-name": "command",
           "content": {
             "application/json": {
               "schema": {
@@ -471,17 +449,16 @@
               }
             }
           },
-          "required": true,
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Created"
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -489,9 +466,9 @@
             }
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -509,23 +486,22 @@
         "operationId": "GetCustomersCsv",
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
-              "application/octet-stream": {
+              "text/csv": {
                 "schema": {
-                  "type": "string",
-                  "format": "binary"
+                  "$ref": "#/components/schemas/Stream"
                 }
               }
             }
           },
           "404": {
-            "description": ""
+            "description": "Not Found"
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -548,13 +524,12 @@
             "required": true,
             "schema": {
               "type": "string"
-            },
-            "x-position": 1
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -564,19 +539,12 @@
             }
           },
           "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerDetailVm"
-                }
-              }
-            }
+            "description": "Not Found"
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -597,12 +565,10 @@
             "required": true,
             "schema": {
               "type": "string"
-            },
-            "x-position": 1
+            }
           }
         ],
         "requestBody": {
-          "x-name": "command",
           "content": {
             "application/json": {
               "schema": {
@@ -610,30 +576,29 @@
               }
             }
           },
-          "required": true,
-          "x-position": 2
+          "required": true
         },
         "responses": {
           "204": {
-            "description": ""
-          },
-          "404": {
-            "description": ""
+            "description": "No Content"
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -654,21 +619,30 @@
             "required": true,
             "schema": {
               "type": "string"
-            },
-            "x-position": 1
+            }
           }
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "No Content"
           },
           "404": {
-            "description": ""
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -686,7 +660,7 @@
         "operationId": "GetProductsList",
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -696,19 +670,12 @@
             }
           },
           "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProductsListVm"
-                }
-              }
-            }
+            "description": "Not Found"
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -723,7 +690,6 @@
         ],
         "operationId": "CreateProduct",
         "requestBody": {
-          "x-name": "command",
           "content": {
             "application/json": {
               "schema": {
@@ -731,23 +697,11 @@
               }
             }
           },
-          "required": true,
-          "x-position": 1
+          "required": true
         },
         "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "integer",
-                  "format": "int32"
-                }
-              }
-            }
-          },
           "201": {
-            "description": "",
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -758,9 +712,9 @@
             }
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
@@ -768,9 +722,9 @@
             }
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -785,7 +739,6 @@
         ],
         "operationId": "UpdateProduct",
         "requestBody": {
-          "x-name": "command",
           "content": {
             "application/json": {
               "schema": {
@@ -793,30 +746,29 @@
               }
             }
           },
-          "required": true,
-          "x-position": 1
+          "required": true
         },
         "responses": {
           "204": {
-            "description": ""
-          },
-          "404": {
-            "description": ""
+            "description": "No Content"
           },
           "400": {
-            "description": "",
+            "description": "Bad Request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -834,23 +786,22 @@
         "operationId": "GetProductsCsv",
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
-              "application/octet-stream": {
+              "text/csv": {
                 "schema": {
-                  "type": "string",
-                  "format": "binary"
+                  "$ref": "#/components/schemas/Stream"
                 }
               }
             }
           },
           "404": {
-            "description": ""
+            "description": "Not Found"
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -874,13 +825,12 @@
             "schema": {
               "type": "integer",
               "format": "int32"
-            },
-            "x-position": 1
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -890,19 +840,12 @@
             }
           },
           "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProductDetailVm"
-                }
-              }
-            }
+            "description": "Not Found"
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -924,21 +867,30 @@
             "schema": {
               "type": "integer",
               "format": "int32"
-            },
-            "x-position": 1
+            }
           }
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "No Content"
           },
           "404": {
-            "description": ""
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "500": {
-            "description": "",
+            "description": "Internal Server Error",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -951,35 +903,245 @@
   },
   "components": {
     "schemas": {
-      "HttpValidationProblemDetails": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ProblemDetails"
+      "AccessTokenResponse": {
+        "required": [
+          "accessToken",
+          "expiresIn",
+          "refreshToken"
+        ],
+        "type": "object",
+        "properties": {
+          "tokenType": {
+            "type": "string"
           },
-          {
-            "type": "object",
-            "additionalProperties": {
-              "nullable": true
-            },
-            "properties": {
-              "errors": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CategoriesListVm": {
+        "required": [
+          "categories"
+        ],
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryLookupDto"
             }
           }
-        ]
-      },
-      "ProblemDetails": {
-        "type": "object",
-        "additionalProperties": {
-          "nullable": true
         },
+        "additionalProperties": false
+      },
+      "CategoryLookupDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateCustomerCommand": {
+        "required": [
+          "id",
+          "address",
+          "city",
+          "companyName",
+          "contactName",
+          "contactTitle",
+          "country",
+          "fax",
+          "phone",
+          "postalCode",
+          "region"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactTitle": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "fax": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateProductCommand": {
+        "required": [
+          "productName",
+          "unitPrice",
+          "supplierId",
+          "categoryId",
+          "discontinued"
+        ],
+        "type": "object",
+        "properties": {
+          "productName": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "supplierId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "discontinued": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CustomerDetailVm": {
+        "required": [
+          "id",
+          "address",
+          "city",
+          "companyName",
+          "contactName",
+          "contactTitle",
+          "country",
+          "fax",
+          "phone",
+          "postalCode",
+          "region"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactTitle": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "fax": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CustomerLookupDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CustomersListVm": {
+        "required": [
+          "customers"
+        ],
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerLookupDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ForgotPasswordRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
         "properties": {
           "type": {
             "type": "string",
@@ -1002,46 +1164,57 @@
             "type": "string",
             "nullable": true
           },
-          "extensions": {
+          "errors": {
             "type": "object",
-            "additionalProperties": {}
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       },
-      "RegisterRequest": {
+      "InfoRequest": {
         "type": "object",
-        "additionalProperties": false,
+        "properties": {
+          "newEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "newPassword": {
+            "type": "string",
+            "nullable": true
+          },
+          "oldPassword": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "InfoResponse": {
+        "required": [
+          "email",
+          "isEmailConfirmed"
+        ],
+        "type": "object",
         "properties": {
           "email": {
             "type": "string"
           },
-          "password": {
-            "type": "string"
+          "isEmailConfirmed": {
+            "type": "boolean"
           }
-        }
-      },
-      "AccessTokenResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "tokenType": {
-            "type": "string"
-          },
-          "accessToken": {
-            "type": "string"
-          },
-          "expiresIn": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "refreshToken": {
-            "type": "string"
-          }
-        }
+        },
+        "additionalProperties": false
       },
       "LoginRequest": {
+        "required": [
+          "email",
+          "password"
+        ],
         "type": "object",
-        "additionalProperties": false,
         "properties": {
           "email": {
             "type": "string"
@@ -1057,350 +1230,42 @@
             "type": "string",
             "nullable": true
           }
-        }
+        },
+        "additionalProperties": false
       },
-      "RefreshRequest": {
+      "ProblemDetails": {
         "type": "object",
-        "additionalProperties": false,
         "properties": {
-          "refreshToken": {
-            "type": "string"
-          }
-        }
-      },
-      "ResendConfirmationEmailRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "type": "string"
-          }
-        }
-      },
-      "ForgotPasswordRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "type": "string"
-          }
-        }
-      },
-      "ResetPasswordRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "resetCode": {
-            "type": "string"
-          },
-          "newPassword": {
-            "type": "string"
-          }
-        }
-      },
-      "TwoFactorResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "sharedKey": {
-            "type": "string"
-          },
-          "recoveryCodesLeft": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "recoveryCodes": {
-            "type": "array",
-            "nullable": true,
-            "items": {
-              "type": "string"
-            }
-          },
-          "isTwoFactorEnabled": {
-            "type": "boolean"
-          },
-          "isMachineRemembered": {
-            "type": "boolean"
-          }
-        }
-      },
-      "TwoFactorRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "enable": {
-            "type": "boolean",
-            "nullable": true
-          },
-          "twoFactorCode": {
+          "type": {
             "type": "string",
             "nullable": true
           },
-          "resetSharedKey": {
-            "type": "boolean"
-          },
-          "resetRecoveryCodes": {
-            "type": "boolean"
-          },
-          "forgetMachine": {
-            "type": "boolean"
-          }
-        }
-      },
-      "InfoResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "isEmailConfirmed": {
-            "type": "boolean"
-          }
-        }
-      },
-      "InfoRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "newEmail": {
+          "title": {
             "type": "string",
             "nullable": true
           },
-          "newPassword": {
-            "type": "string",
-            "nullable": true
-          },
-          "oldPassword": {
-            "type": "string",
-            "nullable": true
-          }
-        }
-      },
-      "CategoryLookupDto": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "name": {
-            "type": "string"
-          }
-        }
-      },
-      "CategoriesListVm": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "categories": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CategoryLookupDto"
-            }
-          }
-        }
-      },
-      "CustomersListVm": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "customers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CustomerLookupDto"
-            }
-          }
-        }
-      },
-      "CustomerLookupDto": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        }
-      },
-      "CustomerDetailVm": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "city": {
-            "type": "string"
-          },
-          "companyName": {
-            "type": "string"
-          },
-          "contactName": {
-            "type": "string"
-          },
-          "contactTitle": {
-            "type": "string"
-          },
-          "country": {
-            "type": "string"
-          },
-          "fax": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "postalCode": {
-            "type": "string"
-          },
-          "region": {
-            "type": "string"
-          }
-        }
-      },
-      "CreateCustomerCommand": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "city": {
-            "type": "string"
-          },
-          "companyName": {
-            "type": "string"
-          },
-          "contactName": {
-            "type": "string"
-          },
-          "contactTitle": {
-            "type": "string"
-          },
-          "country": {
-            "type": "string"
-          },
-          "fax": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "postalCode": {
-            "type": "string"
-          },
-          "region": {
-            "type": "string"
-          }
-        }
-      },
-      "UpdateCustomerCommand": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "city": {
-            "type": "string"
-          },
-          "companyName": {
-            "type": "string"
-          },
-          "contactName": {
-            "type": "string"
-          },
-          "contactTitle": {
-            "type": "string"
-          },
-          "country": {
-            "type": "string"
-          },
-          "fax": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "postalCode": {
-            "type": "string"
-          },
-          "region": {
-            "type": "string"
-          }
-        }
-      },
-      "ProductsListVm": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "products": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProductDto"
-            }
-          },
-          "createEnabled": {
-            "type": "boolean"
-          }
-        }
-      },
-      "ProductDto": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "productId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "productName": {
-            "type": "string"
-          },
-          "unitPrice": {
-            "type": "number",
-            "format": "decimal",
-            "nullable": true
-          },
-          "supplierId": {
+          "status": {
             "type": "integer",
             "format": "int32",
             "nullable": true
           },
-          "supplierCompanyName": {
-            "type": "string"
-          },
-          "categoryId": {
-            "type": "integer",
-            "format": "int32",
+          "detail": {
+            "type": "string",
             "nullable": true
           },
-          "categoryName": {
-            "type": "string"
-          },
-          "discontinued": {
-            "type": "boolean"
+          "instance": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
       "ProductDetailVm": {
+        "required": [
+          "productName",
+          "supplierCompanyName",
+          "categoryName"
+        ],
         "type": "object",
-        "additionalProperties": false,
         "properties": {
           "productId": {
             "type": "integer",
@@ -1411,7 +1276,7 @@
           },
           "unitPrice": {
             "type": "number",
-            "format": "decimal",
+            "format": "double",
             "nullable": true
           },
           "supplierId": {
@@ -1439,38 +1304,16 @@
           "deleteEnabled": {
             "type": "boolean"
           }
-        }
+        },
+        "additionalProperties": false
       },
-      "CreateProductCommand": {
+      "ProductDto": {
+        "required": [
+          "productName",
+          "supplierCompanyName",
+          "categoryName"
+        ],
         "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "productName": {
-            "type": "string"
-          },
-          "unitPrice": {
-            "type": "number",
-            "format": "decimal",
-            "nullable": true
-          },
-          "supplierId": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
-          },
-          "categoryId": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
-          },
-          "discontinued": {
-            "type": "boolean"
-          }
-        }
-      },
-      "UpdateProductCommand": {
-        "type": "object",
-        "additionalProperties": false,
         "properties": {
           "productId": {
             "type": "integer",
@@ -1481,7 +1324,241 @@
           },
           "unitPrice": {
             "type": "number",
-            "format": "decimal",
+            "format": "double",
+            "nullable": true
+          },
+          "supplierId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "supplierCompanyName": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "discontinued": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProductsListVm": {
+        "required": [
+          "products"
+        ],
+        "type": "object",
+        "properties": {
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductDto"
+            }
+          },
+          "createEnabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RefreshRequest": {
+        "required": [
+          "refreshToken"
+        ],
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RegisterRequest": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResendConfirmationEmailRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ResetPasswordRequest": {
+        "required": [
+          "email",
+          "resetCode",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "resetCode": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
+      "TwoFactorRequest": {
+        "type": "object",
+        "properties": {
+          "enable": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "twoFactorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "resetSharedKey": {
+            "type": "boolean"
+          },
+          "resetRecoveryCodes": {
+            "type": "boolean"
+          },
+          "forgetMachine": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TwoFactorResponse": {
+        "required": [
+          "sharedKey",
+          "recoveryCodesLeft",
+          "isTwoFactorEnabled",
+          "isMachineRemembered"
+        ],
+        "type": "object",
+        "properties": {
+          "sharedKey": {
+            "type": "string"
+          },
+          "recoveryCodesLeft": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "isTwoFactorEnabled": {
+            "type": "boolean"
+          },
+          "isMachineRemembered": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateCustomerCommand": {
+        "required": [
+          "id",
+          "address",
+          "city",
+          "companyName",
+          "contactName",
+          "contactTitle",
+          "country",
+          "fax",
+          "phone",
+          "postalCode",
+          "region"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactTitle": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "fax": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateProductCommand": {
+        "required": [
+          "productId",
+          "productName",
+          "unitPrice",
+          "supplierId",
+          "categoryId",
+          "discontinued"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double",
             "nullable": true
           },
           "supplierId": {
@@ -1497,8 +1574,23 @@
           "discontinued": {
             "type": "boolean"
           }
-        }
+        },
+        "additionalProperties": false
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "auth"
+    },
+    {
+      "name": "categories"
+    },
+    {
+      "name": "customers"
+    },
+    {
+      "name": "products"
+    }
+  ]
 }
