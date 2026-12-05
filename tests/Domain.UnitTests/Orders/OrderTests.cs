@@ -33,6 +33,20 @@ public class OrderTests
         order.OrderDetails.Should().ContainSingle().Which.Quantity.Should().Be(5);
     }
 
+    [Theory]
+    [InlineData(-3)]
+    [InlineData(-5)]
+    public void AddOrderDetails_GivenTotalOfZeroOrLess_ThrowsAndKeepsQuantity(short quantity)
+    {
+        var order = CreateOrder();
+        order.AddOrderDetails(ProductId.From(1), 10m, 3, 0f);
+
+        var act = () => order.AddOrderDetails(ProductId.From(1), 10m, quantity, 0f);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+        order.OrderDetails.Should().ContainSingle().Which.Quantity.Should().Be(3);
+    }
+
     [Fact]
     public void AddOrderDetails_GivenDifferentProducts_AddsALineEach()
     {

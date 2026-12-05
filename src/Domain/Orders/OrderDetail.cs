@@ -34,10 +34,10 @@ public class OrderDetail : Auditable
 
     internal void AddQuantity(short quantity)
     {
-        // Added in int, so a total outside the short range is rejected rather than wrapping
+        // Added in int, so a total above the short range is rejected rather than wrapping
         var total = Quantity + quantity;
         ThrowIfGreaterThan(total, short.MaxValue, nameof(quantity));
-        ThrowIfLessThan(total, short.MinValue, nameof(quantity));
+        ThrowIfNegativeOrZero(total, nameof(quantity));
 
         Quantity = (short)total;
     }

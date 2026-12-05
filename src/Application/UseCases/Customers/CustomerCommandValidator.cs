@@ -23,8 +23,9 @@ public interface ICustomerCommand
 /// <summary>
 /// The one set of rules for creating and updating a customer, so the two cannot drift apart. Every field must be
 /// present because every Customers column is NOT NULL; a missing field is a 400 keyed by the property name rather
-/// than a database error or a null reference in the Queensland phone and fax rules. The fields a customer may not
-/// have (a region, say) can be an empty string.
+/// than a database error or a null reference in the Queensland phone and fax rules. Only the ID and company name
+/// must be non-empty; anything else a customer may not have (a fax, a postal code, a region) can be an empty
+/// string, so the shared rules reject nothing that either command accepted before.
 /// </summary>
 internal abstract class CustomerCommandValidator<T> : AbstractValidator<T> where T : ICustomerCommand
 {
@@ -37,9 +38,9 @@ internal abstract class CustomerCommandValidator<T> : AbstractValidator<T> where
         RuleFor(x => x.ContactName).NotNull().MaximumLength(ContactNameMaxLength);
         RuleFor(x => x.ContactTitle).NotNull().MaximumLength(ContactTitleMaxLength);
         RuleFor(x => x.Country).NotNull().MaximumLength(CountryMaxLength);
-        RuleFor(x => x.Fax).NotEmpty().MaximumLength(PhoneMaxLength);
-        RuleFor(x => x.Phone).NotEmpty().MaximumLength(PhoneMaxLength);
-        RuleFor(x => x.PostalCode).NotEmpty().MaximumLength(PostalCodeMaxLength);
+        RuleFor(x => x.Fax).NotNull().MaximumLength(PhoneMaxLength);
+        RuleFor(x => x.Phone).NotNull().MaximumLength(PhoneMaxLength);
+        RuleFor(x => x.PostalCode).NotNull().MaximumLength(PostalCodeMaxLength);
         RuleFor(x => x.Region).NotNull().MaximumLength(RegionMaxLength);
     }
 }

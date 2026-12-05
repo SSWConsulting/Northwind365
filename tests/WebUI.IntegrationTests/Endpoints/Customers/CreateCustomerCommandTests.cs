@@ -135,11 +135,15 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
     }
 
     [Fact]
-    public async Task Command_WithEmptyRegion_ShouldCreateCustomer()
+    public async Task Command_WithOnlyIdAndCompanyName_ShouldCreateCustomer()
     {
         // Arrange
         var client = await GetAuthenticatedClientAsync();
-        var command = ValidCommand() with { Region = "" };
+        var command = ValidCommand() with
+        {
+            Address = "", City = "", ContactName = "", ContactTitle = "", Country = "", Fax = "", Phone = "",
+            PostalCode = "", Region = ""
+        };
 
         // Act
         var response = await client.PostAsJsonAsync("/api/customers", command, CancellationToken);
@@ -147,6 +151,8 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var customer = await GetQueryable<Customer>().SingleAsync(CancellationToken);
+        customer.Fax.Number.Should().BeEmpty();
+        customer.Address.PostalCode.Number.Should().BeEmpty();
         customer.Address.Region.Should().BeEmpty();
     }
 

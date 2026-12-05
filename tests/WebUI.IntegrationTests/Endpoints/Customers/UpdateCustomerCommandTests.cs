@@ -63,6 +63,29 @@ public class UpdateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
     }
 
     [Fact]
+    public async Task Command_WithOnlyCompanyName_ShouldUpdateCustomer()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var customer = CustomerFactory.Generate();
+        await AddAsync(customer);
+        var command = ValidCommand(customer.Id.Value) with
+        {
+            Address = "", City = "", ContactName = "", ContactTitle = "", Country = "", Fax = "", Phone = "",
+            PostalCode = "", Region = ""
+        };
+
+        // Act
+        var response = await client.PutAsJsonAsync($"/api/customers/{command.Id}", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var updated = await GetQueryable<Customer>().SingleAsync(CancellationToken);
+        updated.Phone.Number.Should().BeEmpty();
+        updated.Address.PostalCode.Number.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Command_ForQueenslandCustomerWithNonQueenslandNumbers_ShouldReturnValidationProblemForPhoneAndFax()
     {
         // Arrange

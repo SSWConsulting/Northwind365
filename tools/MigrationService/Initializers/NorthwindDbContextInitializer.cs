@@ -69,7 +69,9 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
 
         var faker = new Faker<Customer>().CustomInstantiator(f =>
         {
-            // Generated in the same order as before, so the seeded customers do not change
+            // Generated in the same order as before. With the current seed no customer lands in Queensland, so the
+            // seeded data is unchanged; if one did, the fallback below would draw two more random values and the
+            // data seeded after it would differ
             var id = CustomerId.From(f.Commerce.Ean8());
             var companyName = f.Company.CompanyName(0);
             var contactName = f.Name.FullName();
