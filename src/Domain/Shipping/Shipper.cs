@@ -1,16 +1,17 @@
-﻿using Northwind.Domain.Common.Base;
 using Northwind.Domain.Orders;
 
 namespace Northwind.Domain.Shipping;
 
-public readonly record struct ShipperId(int Value);
+// For strongly typed IDs, check out the rule: https://www.ssw.com.au/rules/do-you-use-strongly-typed-ids/
+[ValueObject<int>]
+public readonly partial struct ShipperId;
 
-public class Shipper : BaseEntity<ShipperId>
+public class Shipper : AggregateRoot<ShipperId>
 {
     public string CompanyName { get; private set; } = null!;
     public string Phone { get; private set; } = null!;
 
-    private List<Order> _orders = new();
+    private readonly List<Order> _orders = [];
 
     public IEnumerable<Order> Orders => _orders.AsReadOnly();
 

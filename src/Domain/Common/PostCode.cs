@@ -1,13 +1,16 @@
-using Ardalis.GuardClauses;
-using Northwind.Domain.Common.Base;
-
 namespace Northwind.Domain.Common;
 
-public record PostCode : ValueObject
+public record PostCode : IValueObject
 {
+    public const int NumberMaxLength = 30;
+
     public PostCode(string postCode)
     {
-        this.Number = Guard.Against.StringLength(postCode, 30);
+        // Null is tolerated, as it was before the move to BCL guards
+        if (postCode is not null)
+            ThrowIfGreaterThan(postCode.Length, NumberMaxLength, nameof(postCode));
+
+        Number = postCode!;
     }
 
     // Needed for EF Core
@@ -19,6 +22,6 @@ public record PostCode : ValueObject
 
     public void Deconstruct(out string number)
     {
-        number = this.Number;
+        number = Number;
     }
 }

@@ -1,4 +1,4 @@
-﻿namespace Northwind.Domain.Employees;
+namespace Northwind.Domain.Employees;
 
 // NOTE: No base entity needed as this is a pure joining table
 public class EmployeeTerritory

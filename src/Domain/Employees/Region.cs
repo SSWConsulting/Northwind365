@@ -1,14 +1,14 @@
-﻿using Northwind.Domain.Common.Base;
-
 namespace Northwind.Domain.Employees;
 
-public readonly record struct RegionId(int Value);
+// For strongly typed IDs, check out the rule: https://www.ssw.com.au/rules/do-you-use-strongly-typed-ids/
+[ValueObject<int>]
+public readonly partial struct RegionId;
 
-public class Region : BaseEntity<RegionId>
+public class Region : AggregateRoot<RegionId>
 {
     public string RegionDescription { get; private set; } = null!;
 
-    private readonly List<Territory> _territories = new();
+    private readonly List<Territory> _territories = [];
     public IEnumerable<Territory> Territories => _territories.AsReadOnly();
 
     private Region() { }
