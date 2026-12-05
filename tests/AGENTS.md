@@ -60,10 +60,10 @@ Helpers on `IntegrationTestBase`:
 
 ## Unit Tests
 
-Location: `tests/Domain.UnitTests/` (`Categories`, `Common`, `Customers`, `Products`)
+Location: `tests/Domain.UnitTests/` (`Categories`, `Common`, `Customers`, `Orders`, `Products`)
 
 Test domain logic directly: no EF Core, no mocking of infrastructure. Focus on:
-- Aggregate behaviour and invariants (`Customer`, `Product`, `Category`)
+- Aggregate behaviour and invariants (`Customer`, `Product`, `Category`, `Order`)
 - Value objects (`Country`, `PostCode`, `Phone`)
 - The Queensland phone and fax rules, which return errors
 - Domain events, read with `PopDomainEvents()`
