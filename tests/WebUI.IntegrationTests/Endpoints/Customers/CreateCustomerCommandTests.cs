@@ -6,6 +6,7 @@ using Northwind.WebUI.IntegrationTests.Common;
 using Northwind.WebUI.IntegrationTests.Common.Utilities;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 
 namespace Northwind.WebUI.IntegrationTests.Endpoints.Customers;
 
@@ -105,4 +106,65 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
         problem.Errors["CompanyName"].Should().NotBeEmpty();
         (await GetQueryable<Customer>().AnyAsync(CancellationToken)).Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData(nameof(CreateCustomerCommand.Address))]
+    [InlineData(nameof(CreateCustomerCommand.City))]
+    [InlineData(nameof(CreateCustomerCommand.CompanyName))]
+    [InlineData(nameof(CreateCustomerCommand.ContactName))]
+    [InlineData(nameof(CreateCustomerCommand.ContactTitle))]
+    [InlineData(nameof(CreateCustomerCommand.Country))]
+    [InlineData(nameof(CreateCustomerCommand.Fax))]
+    [InlineData(nameof(CreateCustomerCommand.Phone))]
+    [InlineData(nameof(CreateCustomerCommand.PostalCode))]
+    [InlineData(nameof(CreateCustomerCommand.Region))]
+    public async Task Command_WithMissingRequiredField_ShouldReturnValidationProblemKeyedByPropertyName(string field)
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = WithoutField(ValidCommand(), field);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/customers", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo([field]);
+    }
+
+    [Fact]
+    public async Task Command_WithEmptyBody_ShouldReturnValidationProblemForEveryRequiredField()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+
+        // Act
+        var response = await client.PostAsync("/api/customers", content, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(
+        [
+            "Id", "Address", "City", "CompanyName", "ContactName", "ContactTitle", "Country", "Fax", "Phone",
+            "PostalCode", "Region"
+        ]);
+    }
+
+    private static CreateCustomerCommand WithoutField(CreateCustomerCommand command, string field) => field switch
+    {
+        nameof(CreateCustomerCommand.Address) => command with { Address = null! },
+        nameof(CreateCustomerCommand.City) => command with { City = null! },
+        nameof(CreateCustomerCommand.CompanyName) => command with { CompanyName = null! },
+        nameof(CreateCustomerCommand.ContactName) => command with { ContactName = null! },
+        nameof(CreateCustomerCommand.ContactTitle) => command with { ContactTitle = null! },
+        nameof(CreateCustomerCommand.Country) => command with { Country = null! },
+        nameof(CreateCustomerCommand.Fax) => command with { Fax = null! },
+        nameof(CreateCustomerCommand.Phone) => command with { Phone = null! },
+        nameof(CreateCustomerCommand.PostalCode) => command with { PostalCode = null! },
+        nameof(CreateCustomerCommand.Region) => command with { Region = null! },
+        _ => throw new ArgumentOutOfRangeException(nameof(field), field, null)
+    };
 }
