@@ -18,7 +18,7 @@ jobs:
       uses: actions/cache@v6
       with:    
         path: ~/.nuget/packages
-        key: ${{ runner.os }}-nuget-${{ hashFiles('**/packages.lock.json') }}    
+        key: ${{ runner.os }}-nuget-${{ hashFiles('**/Directory.Packages.props') }}    
         restore-keys: |      
           ${{ runner.os }}-nuget-
 
