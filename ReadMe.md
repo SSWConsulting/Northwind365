@@ -62,9 +62,11 @@ aspire run
 
 Aspire starts a SQL Server container, runs the migration service (applies the migrations for both DbContexts and seeds sample data in Development), and then starts the web app. The Aspire dashboard shows the URL of each resource.
 
-* Web UI: the Angular SPA is served by the web app. When running the `WebUI` project directly, the SPA dev server is at [https://localhost:44427/](https://localhost:44427/)
+* Web UI: the Angular SPA is served by the web app. In Development the web app starts the SPA dev server at [https://localhost:44427/](https://localhost:44427/)
 * API reference (Scalar): `/scalar/v1` on the web app's HTTPS address, for example [https://localhost:44376/scalar/v1](https://localhost:44376/scalar/v1)
 * OpenAPI document: `/openapi/v1.json`
+
+The `WebUI` project doesn't start on its own unless `ConnectionStrings:Northwind` is set: the Aspire AppHost supplies it, and the migration service creates the database.
 
 To build and test without Aspire:
 

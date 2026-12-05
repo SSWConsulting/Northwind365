@@ -22,25 +22,41 @@ public class EventualConsistencyMiddleware
     {
         context.Response.OnCompleted(async () =>
         {
+            // Most requests raise no domain events, and need no transaction
+            if (!context.Items.TryGetValue(DomainEventsKey, out var value) ||
+                value is not Queue<IDomainEvent> { Count: > 0 } domainEvents)
+                return;
+
+            var attempted = new List<IDomainEvent>();
             var strategy = dbContext.Database.CreateExecutionStrategy();
             await strategy.ExecuteInTransactionAsync(async () =>
             {
-                await PublishEvents(context, publisher);
-            }, null!);
+                // A retry runs in a new transaction, so the events of the failed attempt go first again
+                var pending = attempted.Concat(domainEvents).ToList();
+                attempted.Clear();
+                domainEvents.Clear();
+                foreach (var domainEvent in pending)
+                    domainEvents.Enqueue(domainEvent);
+
+                await PublishEvents(domainEvents, attempted, publisher);
+            },
+            // Whether a failed commit went through is unknown, so handlers run again (at-least-once)
+            verifySucceeded: () => Task.FromResult(false));
         });
 
         await _next(context);
     }
 
-    private static async Task PublishEvents(HttpContext context, IPublisher publisher)
+    private static async Task PublishEvents(Queue<IDomainEvent> domainEvents, List<IDomainEvent> attempted,
+        IPublisher publisher)
     {
         try
         {
-            if (context.Items.TryGetValue(DomainEventsKey, out var value) &&
-                value is Queue<IDomainEvent> domainEvents)
+            // Handlers can raise further events, which join the same queue
+            while (domainEvents.TryDequeue(out var nextEvent))
             {
-                while (domainEvents.TryDequeue(out var nextEvent))
-                    await publisher.Publish(nextEvent);
+                attempted.Add(nextEvent);
+                await publisher.Publish(nextEvent);
             }
         }
         // ReSharper disable once RedundantCatchClause

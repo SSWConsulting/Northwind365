@@ -1,4 +1,5 @@
 using MigrationService;
+using Microsoft.EntityFrameworkCore;
 using MigrationService.Initializers;
 using Northwind.Application.Common.Interfaces;
 using Northwind.Infrastructure;
@@ -23,14 +24,14 @@ builder.Services.AddScoped<ICurrentUserService, MigrationUserService>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Both contexts share the Northwind database (and its __EFMigrationsHistory table)
-builder.AddSqlServerDbContext<NorthwindDbContext>(ConnectionStringNames.Northwind,
-    null,
-    options =>
-    {
-        var serviceProvider = builder.Services.BuildServiceProvider();
-        options.AddInterceptors(
-            serviceProvider.GetRequiredService<EntitySaveChangesInterceptor>());
-    });
+var connectionString = builder.Configuration.GetConnectionString(ConnectionStringNames.Northwind);
+builder.Services.AddDbContext<NorthwindDbContext>((serviceProvider, options) =>
+{
+    options.UseSqlServer(connectionString);
+    options.AddInterceptors(
+        serviceProvider.GetRequiredService<EntitySaveChangesInterceptor>());
+});
+builder.EnrichSqlServerDbContext<NorthwindDbContext>();
 
 builder.AddSqlServerDbContext<NorthwindIdentityDbContext>(ConnectionStringNames.Northwind);
 

@@ -29,6 +29,8 @@ What changed:
 
 - `src`, `tests`, `docs` folders in lowercase; `Northwind.slnx` replaces `Northwind.sln`; `tools/AppHost` and `tools/MigrationService` run the app under .NET Aspire (`aspire run`)
 - The web project keeps the name `WebUI` (`src/WebUI`, namespaces `Northwind.WebUI.*`) where the template calls it `WebApi`, because it also hosts the Angular SPA in `src/WebUI/ClientApp`
+- `NorthwindDbContext` is registered with `AddDbContext` plus `EnrichSqlServerDbContext`, not the template's pooled `AddSqlServerDbContext`, so its interceptors come from the request's scope and no second service provider is built
+- `/health-report` is only mapped in Development; the template maps it everywhere
 - Use cases live in `UseCases/{Feature}/{Commands,Queries}`, return `ErrorOr<T>` and are mapped to HTTP with typed results
 - Manual mapping replaces AutoMapper; Vogen replaces hand-written ID value converters; aggregate specification classes replace one-class-per-spec
 - Swagger UI is replaced by Microsoft.AspNetCore.OpenApi and Scalar (`/scalar/v1`)

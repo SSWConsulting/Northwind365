@@ -12,8 +12,7 @@ using Northwind.Infrastructure.Persistence.Configuration;
 
 namespace Northwind.Infrastructure.Persistence;
 
-// NOTE: The constructor only takes options, because Aspire pools the context. Interceptors are added in
-// DependencyInjection.AddInfrastructure.
+// NOTE: The constructor only takes options. Interceptors are added in DependencyInjection.AddInfrastructure.
 public class NorthwindDbContext(DbContextOptions<NorthwindDbContext> options)
     : DbContext(options), INorthwindDbContext
 {

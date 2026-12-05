@@ -1,5 +1,7 @@
 using EntityFramework.Exceptions.SqlServer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Northwind.Application.Common.Interfaces;
@@ -28,22 +30,26 @@ public static class DependencyInjection
 
     private static void AddPersistence(this IHostApplicationBuilder builder)
     {
-        builder.AddSqlServerDbContext<NorthwindDbContext>(ConnectionStringNames.Northwind,
-            null,
-            options =>
-            {
-                var serviceProvider = builder.Services.BuildServiceProvider();
-
-                // Order of the interceptors is important
-                options.AddInterceptors(
-                    serviceProvider.GetRequiredService<EntitySaveChangesInterceptor>(),
-                    serviceProvider.GetRequiredService<DispatchDomainEventsInterceptor>());
-
-                // Return strongly typed useful exceptions
-                options.UseExceptionProcessor();
-            });
-
         var services = builder.Services;
+        var connectionString = builder.Configuration.GetConnectionString(ConnectionStringNames.Northwind);
+
+        // Registered with AddDbContext, not Aspire's pooled AddSqlServerDbContext, so the interceptors and what
+        // they depend on (current user, MediatR publisher) come from the scope that owns the context
+        services.AddDbContext<NorthwindDbContext>((serviceProvider, options) =>
+        {
+            options.UseSqlServer(connectionString);
+
+            // Order of the interceptors is important
+            options.AddInterceptors(
+                serviceProvider.GetRequiredService<EntitySaveChangesInterceptor>(),
+                serviceProvider.GetRequiredService<DispatchDomainEventsInterceptor>());
+
+            // Return strongly typed useful exceptions
+            options.UseExceptionProcessor();
+        });
+
+        // Aspire's retries, health check, logging and telemetry
+        builder.EnrichSqlServerDbContext<NorthwindDbContext>();
 
         services.AddScoped<INorthwindDbContext>(sp => sp.GetRequiredService<NorthwindDbContext>());
 

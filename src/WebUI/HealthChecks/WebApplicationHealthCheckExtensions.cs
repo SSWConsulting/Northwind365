@@ -20,15 +20,17 @@ public static class WebApplicationHealthCheckExtensions
         // Basic Healthy/Degraded/Unhealthy result
         app.UseHealthChecks("/health");
 
-        // Detailed Report about each check
-        // NOTE: Because of the detailed information, this endpoint should be secured behind
-        // an Authorization Policy (.RequireAuthorization()), or a specific secured port through firewall rules
-        app.UseHealthChecks("/health-report",
-            new HealthCheckOptions
-            {
-                Predicate = _ => true,
-                ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
-            });
+        // Detailed report about each check. It includes check descriptions and exception messages, so it is
+        // only available in Development. To expose it elsewhere, map it as an endpoint behind an authorization policy.
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseHealthChecks("/health-report",
+                new HealthCheckOptions
+                {
+                    Predicate = _ => true,
+                    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+                });
+        }
 
         return app;
     }
