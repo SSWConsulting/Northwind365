@@ -1,29 +1,27 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Northwind.Domain.Customers;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
-public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
+public class CustomerConfiguration : AuditableConfiguration<Customer>
 {
-    public void Configure(EntityTypeBuilder<Customer> builder)
+    public override void PostConfigure(EntityTypeBuilder<Customer> builder)
     {
         builder.Property(e => e.Id)
             .HasColumnName("CustomerID")
-            .HasMaxLength(10)
-            .HasConversion(x => x.Value,
-                x => new CustomerId(x))
+            .HasMaxLength(Customer.IdMaxLength)
             .ValueGeneratedNever();
 
         builder.ComplexProperty(e => e.Address, AddressConfiguration.BuildAction);
 
         builder.Property(e => e.CompanyName)
             .IsRequired()
-            .HasMaxLength(40);
+            .HasMaxLength(Customer.CompanyNameMaxLength);
 
-        builder.Property(e => e.ContactName).HasMaxLength(30);
+        builder.Property(e => e.ContactName).HasMaxLength(Customer.ContactNameMaxLength);
 
-        builder.Property(e => e.ContactTitle).HasMaxLength(50);
+        builder.Property(e => e.ContactTitle).HasMaxLength(Customer.ContactTitleMaxLength);
 
         builder.ComplexProperty(e => e.Fax, faxBuilder => faxBuilder.Property(m => m.Number).HasMaxLength(24));
 

@@ -1,7 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Northwind.Domain.Common;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
 internal static class AddressConfiguration
 {

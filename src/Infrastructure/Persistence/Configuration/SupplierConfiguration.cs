@@ -1,16 +1,15 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Northwind.Domain.Supplying;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
-public class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
+public class SupplierConfiguration : AuditableConfiguration<Supplier>
 {
-    public void Configure(EntityTypeBuilder<Supplier> builder)
+    public override void PostConfigure(EntityTypeBuilder<Supplier> builder)
     {
         builder.Property(e => e.Id)
             .HasColumnName("SupplierID")
-            .HasConversion(x => x.Value, x => new SupplierId(x))
             .ValueGeneratedOnAdd();
 
         builder.ComplexProperty(e => e.Address, AddressConfiguration.BuildAction);

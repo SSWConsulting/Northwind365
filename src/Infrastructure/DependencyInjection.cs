@@ -1,9 +1,8 @@
-﻿using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
+using EntityFramework.Exceptions.SqlServer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Northwind.Application.Common.Interfaces;
-using Northwind.Application.Products.Queries.GetProductsFile;
 using Northwind.Infrastructure.Files;
 using Northwind.Infrastructure.Identity;
 using Northwind.Infrastructure.Persistence;
@@ -14,49 +13,52 @@ namespace Northwind.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static void AddInfrastructure(this IHostApplicationBuilder builder)
     {
-        AddFiles(services);
-        AddIdentity(services, configuration);
-        AddPersistence(services, configuration);
-        AddServices(services);
+        builder.AddPersistence();
+        builder.AddIdentity();
 
-        return services;
-    }
+        var services = builder.Services;
 
-    private static void AddFiles(IServiceCollection services)
-    {
         services.AddTransient<ICsvBuilder, CsvBuilder>();
-    }
-
-    private static void AddServices(IServiceCollection services)
-    {
         services.AddTransient<INotificationService, NotificationService>();
-        services.AddTransient<IDateTime, MachineDateTime>();
+
+        services.AddSingleton(TimeProvider.System);
     }
 
-    private static void AddPersistence(IServiceCollection services, IConfiguration configuration)
+    private static void AddPersistence(this IHostApplicationBuilder builder)
     {
-        services.AddDbContext<NorthwindDbContext>(options =>
-            options.UseSqlServer(configuration.GetConnectionString("NorthwindDatabase")));
+        builder.AddSqlServerDbContext<NorthwindDbContext>(ConnectionStringNames.Northwind,
+            null,
+            options =>
+            {
+                var serviceProvider = builder.Services.BuildServiceProvider();
 
-        services.AddScoped<INorthwindDbContext>(provider => provider.GetRequiredService<NorthwindDbContext>());
-        services.AddScoped<NorthwindDbContextInitializer>();
+                // Order of the interceptors is important
+                options.AddInterceptors(
+                    serviceProvider.GetRequiredService<EntitySaveChangesInterceptor>(),
+                    serviceProvider.GetRequiredService<DispatchDomainEventsInterceptor>());
+
+                // Return strongly typed useful exceptions
+                options.UseExceptionProcessor();
+            });
+
+        var services = builder.Services;
+
+        services.AddScoped<INorthwindDbContext>(sp => sp.GetRequiredService<NorthwindDbContext>());
 
         services.AddScoped<EntitySaveChangesInterceptor>();
         services.AddScoped<DispatchDomainEventsInterceptor>();
     }
 
-    private static void AddIdentity(IServiceCollection services, IConfiguration configuration)
+    private static void AddIdentity(this IHostApplicationBuilder builder)
     {
-        var connectionString = configuration.GetConnectionString("NorthwindDatabase");
+        // Same database as NorthwindDbContext
+        builder.AddSqlServerDbContext<NorthwindIdentityDbContext>(ConnectionStringNames.Northwind);
 
-        services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlServer(connectionString));
+        var services = builder.Services;
 
         services.AddScoped<IUserManager, UserManagerService>();
-
-        services.AddScoped<ApplicationDbContextInitializer>();
 
         services.AddAuthentication()
             .AddBearerToken(IdentityConstants.BearerScheme);
@@ -64,7 +66,7 @@ public static class DependencyInjection
         services.AddAuthorizationBuilder();
 
         services.AddIdentityCore<ApplicationUser>()
-            .AddEntityFrameworkStores<ApplicationDbContext>()
+            .AddEntityFrameworkStores<NorthwindIdentityDbContext>()
             .AddApiEndpoints();
     }
 }

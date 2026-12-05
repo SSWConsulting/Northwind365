@@ -1,12 +1,12 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Northwind.Domain.Employees;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
-public class TerritoryConfiguration : IEntityTypeConfiguration<Territory>
+public class TerritoryConfiguration : AuditableConfiguration<Territory>
 {
-    public void Configure(EntityTypeBuilder<Territory> builder)
+    public override void PostConfigure(EntityTypeBuilder<Territory> builder)
     {
         builder.HasKey(e => e.Id)
             .IsClustered(false);
@@ -14,12 +14,10 @@ public class TerritoryConfiguration : IEntityTypeConfiguration<Territory>
         builder.Property(e => e.Id)
             .HasColumnName("TerritoryID")
             .HasMaxLength(20)
-            .HasConversion(e => e.Value, e => new TerritoryId(e))
             .ValueGeneratedNever();
 
         builder.Property(e => e.RegionId)
-            .HasColumnName("RegionID")
-            .HasConversion(e => e.Value, e => new RegionId(e));
+            .HasColumnName("RegionID");
 
         builder.Property(e => e.TerritoryDescription)
             .IsRequired()

@@ -1,33 +1,23 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Northwind.Domain.Customers;
-using Northwind.Domain.Employees;
 using Northwind.Domain.Orders;
-using Northwind.Domain.Shipping;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
-public class OrderConfiguration : IEntityTypeConfiguration<Order>
+public class OrderConfiguration : AuditableConfiguration<Order>
 {
-    public void Configure(EntityTypeBuilder<Order> builder)
+    public override void PostConfigure(EntityTypeBuilder<Order> builder)
     {
         builder.Property(e => e.Id)
             .HasColumnName("OrderID")
-            .HasConversion(e => e.Value, e => new OrderId(e))
             .ValueGeneratedOnAdd();
 
         builder.Property(e => e.CustomerId)
             .HasColumnName("CustomerID")
-            .HasMaxLength(10)
-            .HasConversion(e => e.Value, e => new CustomerId(e));
+            .HasMaxLength(10);
 
-         builder.Property(e => e.EmployeeId)
-             .HasColumnName("EmployeeID")
-             // TODO: Test this with null FK values
-             .HasConversion(x => x!.Value.Value, x => new EmployeeId(x));
-
-        builder.Property(e => e.ShipVia)
-            .HasConversion(e => e!.Value.Value, e => new ShipperId(e));
+        builder.Property(e => e.EmployeeId)
+            .HasColumnName("EmployeeID");
 
         builder.Property(e => e.Freight)
             .HasColumnType("money")

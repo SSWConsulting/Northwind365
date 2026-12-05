@@ -1,23 +1,19 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Northwind.Domain.Categories;
 using Northwind.Domain.Products;
-using Northwind.Domain.Supplying;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
-public class ProductConfiguration : IEntityTypeConfiguration<Product>
+public class ProductConfiguration : AuditableConfiguration<Product>
 {
-    public void Configure(EntityTypeBuilder<Product> builder)
+    public override void PostConfigure(EntityTypeBuilder<Product> builder)
     {
         builder.Property(e => e.Id)
             .HasColumnName("ProductID")
-            .HasConversion(e => e.Value, e => new ProductId(e))
             .ValueGeneratedOnAdd();
 
         builder.Property(e => e.CategoryId)
-            .HasColumnName("CategoryID")
-            .HasConversion(e => e!.Value.Value, e => new CategoryId(e));
+            .HasColumnName("CategoryID");
 
         builder.Property(e => e.ProductName)
             .IsRequired()
@@ -30,8 +26,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasDefaultValueSql("((0))");
 
         builder.Property(e => e.SupplierId)
-            .HasColumnName("SupplierID")
-            .HasConversion(x => x!.Value.Value, x => new SupplierId(x));
+            .HasColumnName("SupplierID");
 
         builder.Property(e => e.UnitPrice)
             .HasColumnType("money")

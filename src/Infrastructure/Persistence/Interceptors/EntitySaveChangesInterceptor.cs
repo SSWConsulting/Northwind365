@@ -6,8 +6,8 @@ using Northwind.Domain.Common.Interfaces;
 
 namespace Northwind.Infrastructure.Persistence.Interceptors;
 
-public class EntitySaveChangesInterceptor
-    (ICurrentUserService currentUserService, IDateTime dateTime) : SaveChangesInterceptor
+public class EntitySaveChangesInterceptor(ICurrentUserService currentUserService, TimeProvider timeProvider)
+    : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -24,21 +24,23 @@ public class EntitySaveChangesInterceptor
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
-    public void UpdateEntities(DbContext? context)
+    private void UpdateEntities(DbContext? context)
     {
         if (context is null)
             return;
 
-        foreach (var entry in context.ChangeTracker.Entries<IAuditableEntity>())
+        foreach (var entry in context.ChangeTracker.Entries<IAuditable>())
+        {
             if (entry.State is EntityState.Added)
             {
-                entry.Entity.SetCreated(dateTime.Now, currentUserService.GetUserId());
+                entry.Entity.SetCreated(timeProvider, currentUserService.UserId);
             }
             else if (entry.State is EntityState.Added or EntityState.Modified ||
                      entry.HasChangedOwnedEntities())
             {
-                entry.Entity.SetUpdated(dateTime.Now, currentUserService.GetUserId());
+                entry.Entity.SetUpdated(timeProvider, currentUserService.UserId);
             }
+        }
     }
 }
 

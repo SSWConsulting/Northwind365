@@ -1,8 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Northwind.Domain.Employees;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
 public class EmployeeTerritoryConfiguration : IEntityTypeConfiguration<EmployeeTerritory>
 {
@@ -12,13 +12,11 @@ public class EmployeeTerritoryConfiguration : IEntityTypeConfiguration<EmployeeT
             .IsClustered(false);
 
         builder.Property(e => e.EmployeeId)
-            .HasColumnName("EmployeeID")
-            .HasConversion(e => e.Value, e => new EmployeeId(e));
+            .HasColumnName("EmployeeID");
 
         builder.Property(e => e.TerritoryId)
             .HasColumnName("TerritoryID")
-            .HasMaxLength(20)
-            .HasConversion(e => e.Value, e => new TerritoryId(e));
+            .HasMaxLength(20);
 
         // builder.HasOne(d => d.Employee)
         //     .WithMany(p => p.Territories)

@@ -1,4 +1,4 @@
-﻿using CsvHelper;
+using CsvHelper;
 using Northwind.Application.Common.Interfaces;
 using System.Globalization;
 

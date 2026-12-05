@@ -1,16 +1,15 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Northwind.Domain.Shipping;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
-public class ShipperConfiguration : IEntityTypeConfiguration<Shipper>
+public class ShipperConfiguration : AuditableConfiguration<Shipper>
 {
-    public void Configure(EntityTypeBuilder<Shipper> builder)
+    public override void PostConfigure(EntityTypeBuilder<Shipper> builder)
     {
         builder.Property(e => e.Id)
             .HasColumnName("ShipperID")
-            .HasConversion(e => e.Value, e => new ShipperId(e))
             .ValueGeneratedOnAdd();
 
         builder.Property(e => e.CompanyName)

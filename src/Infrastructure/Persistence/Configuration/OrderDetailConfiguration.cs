@@ -1,13 +1,12 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Northwind.Domain.Orders;
-using Northwind.Domain.Products;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
-public class OrderDetailConfiguration : IEntityTypeConfiguration<OrderDetail>
+public class OrderDetailConfiguration : AuditableConfiguration<OrderDetail>
 {
-    public void Configure(EntityTypeBuilder<OrderDetail> builder)
+    public override void PostConfigure(EntityTypeBuilder<OrderDetail> builder)
     {
         builder.HasKey(e => new { e.OrderId, e.ProductId });
 
@@ -15,12 +14,10 @@ public class OrderDetailConfiguration : IEntityTypeConfiguration<OrderDetail>
 
         builder.Property(e => e.OrderId)
             .HasColumnName("OrderID")
-            .HasConversion(e => e.Value, e => new OrderId(e))
             .ValueGeneratedNever();
 
         builder.Property(e => e.ProductId)
             .HasColumnName("ProductID")
-            .HasConversion(e => e.Value, e => new ProductId(e))
             .ValueGeneratedNever();
 
         builder.Property(e => e.Quantity)

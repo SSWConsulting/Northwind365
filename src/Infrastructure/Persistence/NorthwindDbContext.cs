@@ -1,52 +1,59 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Northwind.Application.Common.Interfaces;
 using Northwind.Domain.Categories;
-using Northwind.Domain.Common.Base;
+using Northwind.Domain.Common.Interfaces;
 using Northwind.Domain.Customers;
 using Northwind.Domain.Employees;
 using Northwind.Domain.Orders;
 using Northwind.Domain.Products;
 using Northwind.Domain.Shipping;
 using Northwind.Domain.Supplying;
-using Northwind.Infrastructure.Persistence.Interceptors;
+using Northwind.Infrastructure.Persistence.Configuration;
 
 namespace Northwind.Infrastructure.Persistence;
 
-public class NorthwindDbContext(DbContextOptions<NorthwindDbContext> options,
-        EntitySaveChangesInterceptor saveChangesInterceptor,
-        DispatchDomainEventsInterceptor dispatchDomainEventsInterceptor)
+// NOTE: The constructor only takes options, because Aspire pools the context. Interceptors are added in
+// DependencyInjection.AddInfrastructure.
+public class NorthwindDbContext(DbContextOptions<NorthwindDbContext> options)
     : DbContext(options), INorthwindDbContext
 {
-    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Category> Categories => AggregateRootSet<Category>();
 
-    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Customer> Customers => AggregateRootSet<Customer>();
 
-    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<Employee> Employees => AggregateRootSet<Employee>();
 
     public DbSet<EmployeeTerritory> EmployeeTerritories => Set<EmployeeTerritory>();
 
     public DbSet<OrderDetail> OrderDetails => Set<OrderDetail>();
 
-    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Order> Orders => AggregateRootSet<Order>();
 
-    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Product> Products => AggregateRootSet<Product>();
 
-    public DbSet<Region> Region => Set<Region>();
+    public DbSet<Region> Region => AggregateRootSet<Region>();
 
-    public DbSet<Shipper> Shippers => Set<Shipper>();
+    public DbSet<Shipper> Shippers => AggregateRootSet<Shipper>();
 
-    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<Supplier> Suppliers => AggregateRootSet<Supplier>();
 
-    public DbSet<Territory> Territories => Set<Territory>();
+    public DbSet<Territory> Territories => AggregateRootSet<Territory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(NorthwindDbContext).Assembly);
+        // Only this context's configurations: the identity context lives in the same assembly
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(NorthwindDbContext).Assembly,
+            type => type.Namespace == typeof(CategoryConfiguration).Namespace);
+
+        base.OnModelCreating(modelBuilder);
     }
 
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        // Order of the interceptors is important
-        optionsBuilder.AddInterceptors(saveChangesInterceptor, dispatchDomainEventsInterceptor);
+        base.ConfigureConventions(configurationBuilder);
+
+        configurationBuilder.RegisterAllInVogenEfCoreConverters();
     }
+
+    private DbSet<T> AggregateRootSet<T>() where T : class, IAggregateRoot => Set<T>();
 }

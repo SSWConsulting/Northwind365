@@ -1,5 +1,5 @@
-﻿using Northwind.Application.Common.Interfaces;
-using Northwind.Application.Customers.EventHandlers;
+using Northwind.Application.Common.Interfaces;
+using Northwind.Application.UseCases.Customers.EventHandlers;
 
 namespace Northwind.Infrastructure.Services;
 

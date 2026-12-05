@@ -1,16 +1,15 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Northwind.Domain.Employees;
 
-namespace Northwind.Infrastructure.Persistence.Configurations;
+namespace Northwind.Infrastructure.Persistence.Configuration;
 
-public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
+public class EmployeeConfiguration : AuditableConfiguration<Employee>
 {
-    public void Configure(EntityTypeBuilder<Employee> builder)
+    public override void PostConfigure(EntityTypeBuilder<Employee> builder)
     {
         builder.Property(e => e.Id)
             .HasColumnName("EmployeeID")
-            .HasConversion(x => x.Value, x => new EmployeeId(x))
             .ValueGeneratedOnAdd();
 
         builder.Property(e => e.BirthDate)
