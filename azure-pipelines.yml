@@ -26,7 +26,7 @@ steps:
   inputs:
     command: publish
     publishWebProjects: False
-    projects: 'Src/WebUI/WebUI.csproj'
+    projects: 'src/WebUI/WebUI.csproj'
     arguments: '--self-contained --runtime win-x86 --configuration $(BuildConfiguration) --output $(Build.ArtifactStagingDirectory)'
     zipAfterPublish: True
 

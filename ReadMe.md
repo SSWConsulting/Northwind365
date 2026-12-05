@@ -67,7 +67,7 @@ Follow these steps to get your development environment set up:
 dotnet build
 ```
 
-5. Once the front end has started, within the `\Src\WebUI` directory, launch the back end by running:
+5. Once the front end has started, within the `\src\WebUI` directory, launch the back end by running:
 
 ```bash
 dotnet run
