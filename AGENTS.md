@@ -50,7 +50,7 @@ The SPA lives in `src/WebUI/ClientApp` (Angular 17) and is served by the WebUI (
 
 ## Authentication
 
-ASP.NET Core Identity API endpoints (bearer token) are mapped under `/api/auth` (`/api/auth/login`, `/api/auth/register`, `/api/auth/refresh`, `/api/auth/manage/info`, and the other `MapIdentityApi` routes). `/api/customers` and `/api/categories` call `RequireAuthorization()` on the whole group, so anonymous requests get 401. `/api/products` calls `AllowAnonymous()` on its group, so every product endpoint, including create, update and delete, is open to anonymous callers.
+ASP.NET Core Identity API endpoints (bearer token) are mapped under `/api/auth` (`/api/auth/login`, `/api/auth/register`, `/api/auth/refresh`, `/api/auth/manage/info`, and the other `MapIdentityApi` routes). `/api/customers` and `/api/categories` call `RequireAuthorization()` on the whole group, so anonymous requests get 401. `/api/products` also calls `RequireAuthorization()` on its group, so creating, updating and deleting a product need a bearer token (401 without one); its read endpoints (`GET /api/products`, `GET /api/products/{id}` and `GET /api/products/download`) call `AllowAnonymous()` and stay open to anonymous callers. The SPA's `AuthorizeInterceptor` adds the bearer token to same-origin requests once the user is logged in.
 
 ## Further Reading
 

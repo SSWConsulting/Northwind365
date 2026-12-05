@@ -159,7 +159,7 @@ Domain methods that can reject input return `ErrorOr<T>` with errors from `{Feat
 
 ## Minimal API Endpoints
 
-Location: `src/WebUI/Endpoints/{Feature}Endpoints.cs` (`CategoryEndpoints`, `CustomerEndpoints`, `ProductEndpoints`). Each file builds a group with `app.MapApiGroup("customers")` (route prefix `api/`, tag, defined in `Extensions/WebApplicationExt.cs`) and sets authorization on the group: `RequireAuthorization()` for categories and customers, `AllowAnonymous()` for products. Endpoints must not reference the DbContext (architecture test); they send a MediatR request and map the result. From `CustomerEndpoints`:
+Location: `src/WebUI/Endpoints/{Feature}Endpoints.cs` (`CategoryEndpoints`, `CustomerEndpoints`, `ProductEndpoints`). Each file builds a group with `app.MapApiGroup("customers")` (route prefix `api/`, tag, defined in `Extensions/WebApplicationExt.cs`) and sets authorization on the group: `RequireAuthorization()` for all three. The product read endpoints (list, detail, CSV download) add `AllowAnonymous()` to opt out, so product writes need a login and any new product endpoint is protected by default. Endpoints must not reference the DbContext (architecture test); they send a MediatR request and map the result. From `CustomerEndpoints`:
 
 ```csharp
 group

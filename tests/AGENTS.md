@@ -49,7 +49,7 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
 ```
 
 Helpers on `IntegrationTestBase`:
-- `GetAnonymousClient()` - unauthenticated `HttpClient`. `/api/customers` and `/api/categories` return 401 for it; `/api/products` allows anonymous access
+- `GetAnonymousClient()` - unauthenticated `HttpClient`. `/api/customers` and `/api/categories` return 401 for it; the `/api/products` reads allow anonymous access and its create, update and delete return 401
 - `GetAuthenticatedClientAsync()` - awaited; registers `TestUserEmail` through `/api/auth/register`, logs in through `/api/auth/login` and returns a client with the bearer token
 - `GetQueryable<T>()` - no-tracking `IQueryable<T>` on `NorthwindDbContext` to verify database state
 - `GetService<T>()` - resolves a service from the per-test scope (for example `NorthwindIdentityDbContext`)
