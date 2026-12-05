@@ -4,6 +4,7 @@ using Northwind.Domain.Customers;
 using Northwind.Infrastructure.Identity;
 using Northwind.WebUI.IntegrationTests.Common;
 using Northwind.WebUI.IntegrationTests.Common.Utilities;
+using Northwind.WebUI.IntegrationTests.Common.Factories;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -167,4 +168,22 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
         nameof(CreateCustomerCommand.Region) => command with { Region = null! },
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null)
     };
+
+    [Fact]
+    public async Task Command_WithExistingId_ShouldReturnConflictAndKeepExistingCustomer()
+    {
+        // Arrange
+        var existing = CustomerFactory.Generate("ALFKI");
+        await AddAsync(existing);
+        var client = await GetAuthenticatedClientAsync();
+        var command = ValidCommand(id: "ALFKI");
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/customers", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var stored = await GetQueryable<Customer>().SingleAsync(CancellationToken);
+        stored.CompanyName.Should().Be(existing.CompanyName);
+    }
 }

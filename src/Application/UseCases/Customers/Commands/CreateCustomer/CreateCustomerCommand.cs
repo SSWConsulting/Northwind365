@@ -13,8 +13,13 @@ internal sealed class CreateCustomerCommandHandler(INorthwindDbContext dbContext
 {
     public async Task<ErrorOr<Success>> Handle(CreateCustomerCommand request, CancellationToken cancellationToken)
     {
+        var customerId = CustomerId.From(request.Id);
+
+        if (await dbContext.Customers.AnyAsync(c => c.Id == customerId, cancellationToken))
+            return CustomerErrors.AlreadyExists;
+
         var customer = Customer.Create(
-            CustomerId.From(request.Id),
+            customerId,
             request.CompanyName,
             request.ContactName,
             request.ContactTitle,

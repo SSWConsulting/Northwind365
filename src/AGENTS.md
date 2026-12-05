@@ -102,7 +102,7 @@ internal sealed class GetCategoriesListQueryHandler(INorthwindDbContext dbContex
 }
 ```
 
-DTOs and view models are classes with `required ... { get; init; }` properties, not positional records. This keeps which fields the OpenAPI document marks required, and so the generated TypeScript types, stable. Detail queries that can miss return `ErrorOr<Vm>` (`GetProductDetailQuery`). DTO type names and property order are part of the API contract: the generated TypeScript client and the CSV column order depend on them. `INorthwindDbContext` exposes only `Categories`, `Customers`, `Orders` and `Products`.
+DTOs and view models are classes with `required ... { get; init; }` properties, not positional records. This keeps which fields the OpenAPI document marks required, and so the generated TypeScript types, stable. Detail queries that can miss return `ErrorOr<Vm>` (`GetProductDetailQuery`). DTO type names and property order are part of the API contract: the generated TypeScript client and the CSV column order depend on them. `INorthwindDbContext` exposes only `Categories`, `Customers`, `Orders`, `Products` and `Suppliers`.
 
 ## Domain Entities with Strongly-Typed IDs (Vogen)
 
@@ -172,9 +172,9 @@ group
     .ProducesPost();
 ```
 
-Response metadata comes from `Extensions/EndpointRouteBuilderExt.cs`: `ProducesGet<T>()` (200, 404, 500), `ProducesCsvFile()` (200 `text/csv` declared as `Stream`, 404, 500), `ProducesPost()` (201 with no body, validation problem, 500), `ProducesPost<T>()` (201 with a `T` body), `ProducesPut()` (204, 404, validation problem, 500), `ProducesDelete()` (204, 404, 500). Delete endpoints add `.ProducesProblem(StatusCodes.Status409Conflict)`.
+Response metadata comes from `Extensions/EndpointRouteBuilderExt.cs`: `ProducesGet<T>()` (200, 404, 500), `ProducesCsvFile()` (200 `text/csv` declared as `Stream`, 404, 500), `ProducesPost()` (201 with no body, validation problem, 500), `ProducesPost<T>()` (201 with a `T` body), `ProducesPut()` (204, 404, validation problem, 500), `ProducesDelete()` (204, 404, 500). Delete endpoints and `CreateCustomer` add `.ProducesProblem(StatusCodes.Status409Conflict)`.
 
-Mapping of results (`Extensions/CustomResult.cs`): all-validation errors give a 400 validation problem keyed by error code (the property name), not found gives 404 with the error description as title, a conflict (for example deleting a product that has orders) gives 409, anything else 500. Creating a customer returns 201 with no body; creating a product returns 201 with the new `int` id in the body and no location (`TypedResults.Created((string?)null, id)`). Updates and deletes return 204. Keep `WithName` values stable: they become method names in the Angular client.
+Mapping of results (`Extensions/CustomResult.cs`): all-validation errors give a 400 validation problem keyed by error code (the property name), not found gives 404 with the error description as title, a conflict (for example deleting a product that has orders, or creating a customer whose ID already exists) gives 409, anything else 500. Handlers check these cases explicitly and return `ErrorOr` errors rather than relying on database exceptions: creating or updating a product whose category or supplier does not exist returns a 400 validation problem keyed by `CategoryId` / `SupplierId` (`ProductErrors.CategoryNotFound` / `SupplierNotFound`). Creating a customer returns 201 with no body; creating a product returns 201 with the new `int` id in the body and no location (`TypedResults.Created((string?)null, id)`). Updates and deletes return 204. Keep `WithName` values stable: they become method names in the Angular client.
 
 CSV download endpoints (`/api/products/download`, `/api/customers/download`) use `ProducesCsvFile()` so NSwag emits `FileResponse`. Keep it that way.
 

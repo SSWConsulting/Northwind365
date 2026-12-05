@@ -1,3 +1,4 @@
+using ErrorOr;
 using Northwind.Domain.Categories;
 using Northwind.Domain.Products;
 using Northwind.Domain.Supplying;
@@ -177,5 +178,10 @@ public class ProductTests
     {
         ProductErrors.NotFound.Code.Should().Be("Product.NotFound");
         ProductErrors.HasOrders.Code.Should().Be("Product.HasOrders");
+        // The reference errors are keyed by the property name, so the API returns them as a validation problem
+        ProductErrors.CategoryNotFound.Code.Should().Be("CategoryId");
+        ProductErrors.CategoryNotFound.Type.Should().Be(ErrorType.Validation);
+        ProductErrors.SupplierNotFound.Code.Should().Be("SupplierId");
+        ProductErrors.SupplierNotFound.Type.Should().Be(ErrorType.Validation);
     }
 }

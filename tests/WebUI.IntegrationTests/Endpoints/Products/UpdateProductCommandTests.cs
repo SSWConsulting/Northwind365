@@ -90,4 +90,44 @@ public class UpdateProductCommandTests(TestingDatabaseFixture fixture) : Integra
         var stored = await GetQueryable<Product>().SingleAsync(CancellationToken);
         stored.UnitPrice.Should().Be(18.00m);
     }
+
+    [Fact]
+    public async Task Command_WithUnknownCategoryAndSupplier_ShouldReturnValidationProblemAndKeepProduct()
+    {
+        // Arrange
+        var category = CategoryFactory.Generate();
+        var supplier = SupplierFactory.Generate();
+        await AddAsync(category);
+        await AddAsync(supplier);
+        var product = ProductFactory.Generate("Chai", 18.00m, category.Id, supplier.Id);
+        await AddAsync(product);
+        var client = await GetAuthenticatedClientAsync();
+        var command = new UpdateProductCommand(product.Id.Value, "Chang", 19.00m, 999_998, 999_999, false);
+
+        // Act
+        var response = await client.PutAsJsonAsync("/api/products", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["CategoryId", "SupplierId"]);
+        var stored = await GetQueryable<Product>().SingleAsync(CancellationToken);
+        stored.ProductName.Should().Be("Chai");
+        stored.CategoryId.Should().Be(category.Id);
+        stored.SupplierId.Should().Be(supplier.Id);
+    }
+
+    [Fact]
+    public async Task Command_WithUnknownIdAndUnknownCategory_ShouldReturnNotFound()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = new UpdateProductCommand(0, "Chang", 19.00m, null, 999_999, false);
+
+        // Act
+        var response = await client.PutAsJsonAsync("/api/products", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }

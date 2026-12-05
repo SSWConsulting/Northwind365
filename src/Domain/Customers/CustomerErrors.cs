@@ -6,6 +6,10 @@ public static class CustomerErrors
         "Customer.NotFound",
         "Customer is not found");
 
+    public static readonly Error AlreadyExists = Error.Conflict(
+        "Customer.AlreadyExists",
+        "A customer with this ID already exists.");
+
     public static readonly Error HasOrders = Error.Conflict(
         "Customer.HasOrders",
         "There are existing orders associated with this customer.");
