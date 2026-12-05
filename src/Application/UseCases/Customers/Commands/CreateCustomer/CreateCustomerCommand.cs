@@ -18,7 +18,7 @@ internal sealed class CreateCustomerCommandHandler(INorthwindDbContext dbContext
         if (await dbContext.Customers.AnyAsync(c => c.Id == customerId, cancellationToken))
             return CustomerErrors.AlreadyExists;
 
-        var customer = Customer.Create(
+        var customerResult = Customer.Create(
             customerId,
             request.CompanyName,
             request.ContactName,
@@ -32,7 +32,10 @@ internal sealed class CreateCustomerCommandHandler(INorthwindDbContext dbContext
             new Phone(request.Phone),
             new Phone(request.Fax));
 
-        dbContext.Customers.Add(customer);
+        if (customerResult.IsError)
+            return customerResult.Errors;
+
+        dbContext.Customers.Add(customerResult.Value);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

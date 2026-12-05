@@ -67,15 +67,26 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
         if (DbContext.Customers.Any())
             return;
 
-        var faker = new Faker<Customer>().CustomInstantiator(f => Customer.Create(
-            CustomerId.From(f.Commerce.Ean8()),
-            f.Company.CompanyName(0),
-            f.Name.FullName(),
-            f.Name.JobTitle(),
-            _addressFaker.Generate(),
-            new Phone(f.Phone.PhoneNumber()),
-            new Phone(f.Phone.PhoneNumber())
-        ));
+        var faker = new Faker<Customer>().CustomInstantiator(f =>
+        {
+            // Generated in the same order as before, so the seeded customers do not change
+            var id = CustomerId.From(f.Commerce.Ean8());
+            var companyName = f.Company.CompanyName(0);
+            var contactName = f.Name.FullName();
+            var contactTitle = f.Name.JobTitle();
+            var address = _addressFaker.Generate();
+
+            var customer = Customer.Create(id, companyName, contactName, contactTitle, address,
+                new Phone(f.Phone.PhoneNumber()), new Phone(f.Phone.PhoneNumber()));
+
+            // A random address can land in Queensland (Australia, 4xxx postcode), where the domain requires
+            // Queensland landlines; give those customers 07 numbers rather than fail the seed
+            if (customer.IsError)
+                customer = Customer.Create(id, companyName, contactName, contactTitle, address,
+                    new Phone(f.Phone.PhoneNumber("07 #### ####")), new Phone(f.Phone.PhoneNumber("07 #### ####")));
+
+            return customer.Value;
+        });
 
         var customers = faker.Generate(NumCustomers);
         await DbContext.Customers.AddRangeAsync(customers, cancellationToken);

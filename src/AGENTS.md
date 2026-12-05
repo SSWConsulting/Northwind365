@@ -155,7 +155,7 @@ internal sealed class CustomerCreatedHandler(INotificationService notificationSe
 
 ## Domain rules that can fail
 
-Domain methods that can reject input return `ErrorOr<T>` with errors from `{Feature}Errors` (for example `CustomerErrors`). Example: `Customer.UpdatePhone` and `UpdateFax` return `CustomerErrors.PhoneNotInQueensland` / `FaxNotInQueensland` for Queensland customers whose numbers break the business rule. Those errors are `Error.Validation` with the property name as code, so the API reports a 400 validation problem keyed by `Phone` or `Fax`.
+Domain methods that can reject input return `ErrorOr<T>` with errors from `{Feature}Errors` (for example `CustomerErrors`). Example: `Customer.UpdatePhone` and `UpdateFax` return `CustomerErrors.PhoneNotInQueensland` / `FaxNotInQueensland` for Queensland customers whose numbers break the business rule, and `Customer.Create` returns `ErrorOr<Customer>` with the same errors, so the rule holds on create too. Random seed and test data can land in Queensland, so the seeder and `CustomerFactory` fall back to `07` numbers when `Create` rejects the random ones. Those errors are `Error.Validation` with the property name as code, so the API reports a 400 validation problem keyed by `Phone` or `Fax`.
 
 ## Minimal API Endpoints
 

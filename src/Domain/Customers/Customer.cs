@@ -18,16 +18,26 @@ public class Customer : AggregateRoot<CustomerId>
 
     private Customer() { }
 
-    public static Customer Create(CustomerId customerId, string companyName, string contactName, string contactTitle,
-        Address address, Phone phone, Phone fax)
+    /// <summary>
+    /// Creates a customer, or returns <see cref="CustomerErrors.PhoneNotInQueensland"/> and
+    /// <see cref="CustomerErrors.FaxNotInQueensland"/> when a Queensland customer's numbers break the same rule
+    /// <see cref="UpdatePhone"/> and <see cref="UpdateFax"/> enforce.
+    /// </summary>
+    public static ErrorOr<Customer> Create(CustomerId customerId, string companyName, string contactName,
+        string contactTitle, Address address, Phone phone, Phone fax)
     {
-        var customer = new Customer
-        {
-            Id = customerId, CompanyName = companyName, Phone = phone, Fax = fax,
-        };
+        var customer = new Customer { Id = customerId, CompanyName = companyName };
 
+        // The address first, as it decides whether the Queensland phone and fax rules apply
         customer.UpdateAddress(address);
         customer.UpdateContact(contactName, contactTitle);
+
+        var phoneResult = customer.UpdatePhone(phone);
+        var faxResult = customer.UpdateFax(fax);
+
+        List<Error> errors = [.. phoneResult.ErrorsOrEmptyList, .. faxResult.ErrorsOrEmptyList];
+        if (errors.Count > 0)
+            return errors;
 
         customer.AddDomainEvent(new CustomerCreatedEvent(customer.Id));
 

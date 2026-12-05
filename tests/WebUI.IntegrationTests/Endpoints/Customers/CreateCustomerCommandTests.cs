@@ -186,4 +186,50 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
         var stored = await GetQueryable<Customer>().SingleAsync(CancellationToken);
         stored.CompanyName.Should().Be(existing.CompanyName);
     }
+
+    [Fact]
+    public async Task Command_ForQueenslandCustomerWithNonQueenslandNumbers_ShouldReturnValidationProblemForPhoneAndFax()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = ValidCommand() with
+        {
+            Country = "Australia",
+            PostalCode = "4000",
+            Phone = "0298765432",
+            Fax = "0298765433"
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/customers", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["Phone", "Fax"]);
+        (await GetQueryable<Customer>().AnyAsync(CancellationToken)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Command_ForQueenslandCustomerWithQueenslandNumbers_ShouldReturnCreated()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = ValidCommand() with
+        {
+            Country = "Australia",
+            PostalCode = "4000",
+            Phone = "0712345678",
+            Fax = "0787654321"
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/customers", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var customer = await GetQueryable<Customer>().SingleAsync(CancellationToken);
+        customer.Phone.Number.Should().Be("0712345678");
+        customer.Fax.Number.Should().Be("0787654321");
+    }
 }
