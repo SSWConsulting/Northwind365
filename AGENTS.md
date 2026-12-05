@@ -46,7 +46,7 @@ Both use the same database and connection name (`Northwind`) and share `__EFMigr
 
 ## Angular SPA and TypeScript client
 
-The SPA lives in `src/WebUI/ClientApp` (Angular 17) and is served by the WebUI (SpaProxy in Development). Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files.
+The SPA lives in `src/WebUI/ClientApp` (Angular 17) and is served by the WebUI (SpaProxy in Development). Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files. `dotnet publish` of `src/WebUI` runs `npm install` and `npm run build` in `ClientApp` and copies `ClientApp/dist` (the `outputPath` in `angular.json`) into the published `wwwroot`; it fails if the build wrote no `dist/index.html`, so keep the two paths in step.
 
 ## Authentication
 

@@ -78,10 +78,11 @@
     <!-- As part of publishing, ensure the JS resources are freshly built in production mode -->
     <Exec WorkingDirectory="$(SpaRoot)" Command="npm install" />
     <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
+    <Error Condition=" !Exists('$(SpaRoot)dist\index.html') " Text="The Angular build did not write $(SpaRoot)dist\index.html, so the published app would have no SPA. Check outputPath in $(SpaRoot)angular.json." />
 
-    <!-- Include the newly-built files in the publish output -->
+    <!-- Include the newly-built files in the publish output. This must match outputPath in ClientApp/angular.json -->
     <ItemGroup>
-      <DistFiles Include="$(SpaRoot)build\**" />
+      <DistFiles Include="$(SpaRoot)dist\**" />
       <ResolvedFileToPublish Include="@(DistFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
         <RelativePath>wwwroot\%(RecursiveDir)%(FileName)%(Extension)</RelativePath>
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
