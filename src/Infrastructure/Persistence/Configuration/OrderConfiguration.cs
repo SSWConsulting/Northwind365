@@ -35,7 +35,8 @@ public class OrderConfiguration : AuditableConfiguration<Order>
 
         builder.HasOne(e => e.Customer)
             .WithMany(p => p.Orders)
-            .HasForeignKey(e => e.CustomerId);
+            .HasForeignKey(e => e.CustomerId)
+            .IsRequired();
 
         builder.HasOne(e => e.Employee)
             .WithMany(p => p.Orders)

@@ -27,9 +27,6 @@ public class CustomerConfiguration : AuditableConfiguration<Customer>
 
         builder.ComplexProperty(e => e.Phone, phoneBuilder => phoneBuilder.Property(m => m.Number).HasMaxLength(24));
 
-        builder.HasMany(e => e.Orders)
-            .WithOne(p => p.Customer)
-            .HasForeignKey(e => e.Id)
-            .IsRequired();
+        // The Customer-to-Orders relationship (foreign key Order.CustomerId) is configured once, in OrderConfiguration
     }
 }
