@@ -1,6 +1,6 @@
 import { NgModule } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HTTP_INTERCEPTORS, HttpClientModule } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { AppRoutingModule } from './app.routing.module';
 
 import { AppComponent } from './app.component';
@@ -24,33 +24,27 @@ import { ToastrModule } from 'ngx-toastr';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 
-@NgModule({
-  declarations: [
-    AppComponent,
-    NavTopMenuComponent,
-    NavSideMenuComponent,
-    HomeComponent,
-    ProductsComponent,
-    CustomersComponent,
-    CustomerDetailComponent,
-    CamelCaseToText
-  ],
-  imports: [
-    BrowserModule,
-    BrowserAnimationsModule,
-    HttpClientModule,
-    FormsModule,
-    AppIconsModule,
-    AppRoutingModule,
-    ApiAuthorizationModule,
-    ModalModule.forRoot(),
-    ToastrModule.forRoot(),
-  ],
-  providers: [
-      { provide: HTTP_INTERCEPTORS, useClass: AuthorizeInterceptor, multi: true },
-      { provide: API_BASE_URL, useValue: environment.apiBaseUrl },
-      Client,
-  ],
-  bootstrap: [AppComponent]
-})
+@NgModule({ declarations: [
+        AppComponent,
+        NavTopMenuComponent,
+        NavSideMenuComponent,
+        HomeComponent,
+        ProductsComponent,
+        CustomersComponent,
+        CustomerDetailComponent,
+        CamelCaseToText
+    ],
+    bootstrap: [AppComponent], imports: [BrowserModule,
+        BrowserAnimationsModule,
+        FormsModule,
+        AppIconsModule,
+        AppRoutingModule,
+        ApiAuthorizationModule,
+        ModalModule.forRoot(),
+        ToastrModule.forRoot()], providers: [
+        { provide: HTTP_INTERCEPTORS, useClass: AuthorizeInterceptor, multi: true },
+        { provide: API_BASE_URL, useValue: environment.apiBaseUrl },
+        Client,
+        provideHttpClient(withInterceptorsFromDi()),
+    ] })
 export class AppModule { }
