@@ -3,7 +3,7 @@
   <div class="btn-toolbar mb-2 mb-md-0">
     <div class="btn-group mr-2">
       <button class="btn btn-sm btn-outline-secondary"
-              (click)="exportAsCsv()">
+        (click)="exportAsCsv()">
         Export
       </button>
     </div>
@@ -21,11 +21,13 @@
       </tr>
     </thead>
     <tbody>
-      <tr *ngFor="let customer of vm?.customers"
+      @for (customer of vm?.customers; track customer) {
+        <tr
           (click)="customerDetail(customer.id)" style="cursor: pointer;">
-        <td>{{ customer.id }}</td>
-        <td>{{ customer.name }}</td>
-      </tr>
+          <td>{{ customer.id }}</td>
+          <td>{{ customer.name }}</td>
+        </tr>
+      }
     </tbody>
   </table>
 </div>

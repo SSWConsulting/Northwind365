@@ -40,7 +40,7 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
         AppIconsModule,
         AppRoutingModule,
         ApiAuthorizationModule,
-        ModalModule.forRoot(),
+        ModalModule,
         ToastrModule.forRoot()], providers: [
         { provide: HTTP_INTERCEPTORS, useClass: AuthorizeInterceptor, multi: true },
         { provide: API_BASE_URL, useValue: environment.apiBaseUrl },

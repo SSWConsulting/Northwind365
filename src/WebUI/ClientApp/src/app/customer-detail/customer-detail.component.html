@@ -5,14 +5,20 @@
   </button>
 </div>
 <div class="modal-body">
-  <div *ngIf="detailKeys">
-      <div *ngFor="let detailKey of detailKeys; let i = index">
-        <span class="row" *ngIf="customer[detailKey]">
-            <b class="col-md-5">{{ detailKey | camelCaseToText }} :</b>
-            <span class="col-md-7">{{ customer[detailKey] }}</span>
-        </span>
-      </div>
-  </div>
+  @if (detailKeys) {
+    <div>
+      @for (detailKey of detailKeys; track detailKey; let i = $index) {
+        <div>
+          @if (customer[detailKey]) {
+            <span class="row">
+              <b class="col-md-5">{{ detailKey | camelCaseToText }} :</b>
+              <span class="col-md-7">{{ customer[detailKey] }}</span>
+            </span>
+          }
+        </div>
+      }
+    </div>
+  }
 </div>
 <div class="modal-footer">
   <button type="button" class="btn btn-default" (click)="closeModal()">Close</button>
