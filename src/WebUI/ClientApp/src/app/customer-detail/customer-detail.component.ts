@@ -3,9 +3,10 @@ import { CustomerDetailVm } from '../northwind-traders-api';
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal';
 
 @Component({
-  selector: 'app-customer-detail',
-  templateUrl: './customer-detail.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+    selector: 'app-customer-detail',
+    templateUrl: './customer-detail.component.html',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    standalone: false
 })
 export class CustomerDetailComponent implements OnInit {
   public customer: CustomerDetailVm;
