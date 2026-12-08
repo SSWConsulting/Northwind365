@@ -30,7 +30,8 @@
     <!-- Transitive via AspNetCore.HealthChecks.UI 9.0.0, which pulls KubernetesClient 15.0.1;
          pinned to clear NU1902 (GHSA-w7r3-mgwf-4mqq, moderate severity). -->
     <PackageVersion Include="KubernetesClient" Version="19.0.2"/>
-    <PackageVersion Include="MediatR" Version="14.1.0"/>
+    <!-- Stay on 12.x: 12.5.0 is the last Apache-2.0 release. MediatR 13 and later need a commercial licence. -->
+    <PackageVersion Include="MediatR" Version="12.5.0"/>
     <PackageVersion Include="MediatR.Contracts" Version="2.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0"/>
