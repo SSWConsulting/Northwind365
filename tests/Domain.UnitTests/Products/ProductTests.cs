@@ -50,6 +50,37 @@ public class ProductTests
     }
 
     [Fact]
+    public void Create_GivenMaximumNameLength_SetsIt()
+    {
+        var name = new string('x', Product.ProductNameMaxLength);
+
+        var product = Product.Create(name, null, null, 1m, false);
+
+        product.ProductName.Should().Be(name);
+    }
+
+    [Fact]
+    public void Create_GivenNameTooLong_Throws()
+    {
+        var act = () => Product.Create(new string('x', Product.ProductNameMaxLength + 1), null, null, 1m, false);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void UpdateProduct_GivenNameTooLong_ThrowsAndKeepsValues()
+    {
+        var product = Product.Create("Chai", null, null, 18m, false);
+
+        var act = () => product.UpdateProduct(new string('x', Product.ProductNameMaxLength + 1), null, null, 19m, true);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+        product.ProductName.Should().Be("Chai");
+        product.UnitPrice.Should().Be(18m);
+        product.Discontinued.Should().BeFalse();
+    }
+
+    [Fact]
     public void UpdateProduct_ShouldReplaceValues()
     {
         var product = Product.Create("Chai", CategoryId.From(1), SupplierId.From(2), 18m, false);

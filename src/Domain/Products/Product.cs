@@ -48,6 +48,7 @@ public class Product : AggregateRoot<ProductId>
         decimal? unitPrice, bool discontinued)
     {
         ThrowIfNullOrWhiteSpace(productName);
+        ThrowIfGreaterThan(productName.Length, ProductNameMaxLength, nameof(productName));
         if (unitPrice is { } price)
         {
             ThrowIfNegative(price, nameof(unitPrice));

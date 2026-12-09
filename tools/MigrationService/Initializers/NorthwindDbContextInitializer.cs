@@ -69,9 +69,9 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
 
         var faker = new Faker<Customer>().CustomInstantiator(f =>
         {
-            // Generated in the same order as before. With the current seed no customer lands in Queensland, so the
-            // seeded data is unchanged; if one did, the fallback below would draw two more random values and the
-            // data seeded after it would differ
+            // Generated in the same order as before, and values longer than a domain limit are truncated to it.
+            // With the current seed no customer lands in Queensland; if one did, the fallback below would draw two
+            // more random values and the data seeded after it would differ
             var id = CustomerId.From(f.Commerce.Ean8());
             var companyName = f.Company.CompanyName(0).Truncate(Customer.CompanyNameMaxLength);
             var contactName = f.Name.FullName();
@@ -242,7 +242,7 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
         {
             var product = Product.Create
             (
-                f.Commerce.ProductName(),
+                f.Commerce.ProductName().Truncate(Product.ProductNameMaxLength),
                 f.PickRandom(categories).Id,
                 f.PickRandom(suppliers).Id,
                 f.Random.Decimal(1, 100),
