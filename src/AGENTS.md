@@ -8,7 +8,7 @@ Conventions, migrations and coding patterns for the Domain, Application, Infrast
 - **Strongly-typed IDs** - Entities use Vogen value objects over the existing key types: `[ValueObject<int>]` for `CategoryId`, `ProductId`, `OrderId`, `EmployeeId`, `RegionId`, `ShipperId`, `SupplierId`; `[ValueObject<string>]` for `CustomerId`, `TerritoryId`. Do not switch to `Guid`
 - **Factory methods** - Create aggregates via static `Create()` methods, not constructors
 - **Specifications** - One class per aggregate in the Domain layer (`{Aggregate}Spec`), with static factory methods per query (for example `CustomerSpec.ById`)
-- **FluentValidation** - Validator in the same file as the Command/Query. Length limits are `const` fields on the domain type that owns the value (`Customer.CompanyNameMaxLength`, `Address.CityMaxLength`, `PostCode.NumberMaxLength`, `Phone.NumberMaxLength`, `Product.ProductNameMaxLength`); the domain enforces each with a guard and the validators reuse the constant, so each limit is defined once. The `Address` limits apply to every aggregate that has an address (customers, suppliers, employees, orders). The city, region and country columns are wider than their domain limits and stay that way, so no migration is needed. Each command has its own validator and its own rules; commands do not share a validator base class or an interface, even when their fields match (`CreateCustomerCommand` and `UpdateCustomerCommand`). For both customer commands every field must be present (not null), because every Customers column is NOT NULL, and only the ID and company name must be non-empty
+- **FluentValidation** - Validator in the same file as the Command/Query. Length limits are `const` fields on the domain type that owns the value (`Customer.CompanyNameMaxLength`, `Address.CityMaxLength`, `PostCode.NumberMaxLength`, `Phone.NumberMaxLength`, `Product.ProductNameMaxLength`); the domain enforces each with a guard where the value is set, and the EF configurations (`HasMaxLength`) and validators reuse the constant, so each limit is defined once. No configuration uses a literal length; a column that holds another type's value uses that type's constant (an order's `CustomerID` uses `Customer.IdMaxLength`). The `Address` limits apply to every aggregate that has an address (customers, suppliers, employees, orders). Each command has its own validator and its own rules; commands do not share a validator base class or an interface, even when their fields match (`CreateCustomerCommand` and `UpdateCustomerCommand`). For both customer commands every field must be present (not null), because every Customers column is NOT NULL, and only the ID and company name must be non-empty
 - **JSON numbers** - `NumberHandling` is `Strict` (`src/WebUI/DependencyInjection.cs`), so numbers sent as strings are rejected; this keeps number schemas plain in the OpenAPI document and the generated client
 - **MediatR pipeline** - Registered explicitly in `src/Application/DependencyInjection.cs`: `LoggingBehaviour<>` as a request pre-processor (MediatR does not auto-register pre/post processors during assembly scanning), then the unhandled-exception, validation and performance behaviours. A new pre/post processor must be added there by hand
 - **Namespaces** - `Northwind.<Layer>`
@@ -120,7 +120,10 @@ public class Category : AggregateRoot<CategoryId>
 
     public static Category Create(string categoryName, string description, byte[] picture)
     {
-        return new Category { CategoryName = categoryName, Description = description, Picture = picture };
+        if (categoryName is not null)
+            ThrowIfGreaterThan(categoryName.Length, CategoryNameMaxLength, nameof(categoryName));
+
+        return new Category { CategoryName = categoryName!, Description = description, Picture = picture };
     }
 
     public string CategoryName { get; private set; } = null!;

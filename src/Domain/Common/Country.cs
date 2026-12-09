@@ -2,7 +2,7 @@ namespace Northwind.Domain.Common;
 
 public record Country : IValueObject
 {
-    public const int NameMaxLength = 15;
+    public const int NameMaxLength = 100;
 
     public Country(string countryName)
     {

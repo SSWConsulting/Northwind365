@@ -13,7 +13,7 @@ public class TerritoryConfiguration : AuditableConfiguration<Territory>
 
         builder.Property(e => e.Id)
             .HasColumnName("TerritoryID")
-            .HasMaxLength(20)
+            .HasMaxLength(Territory.IdMaxLength)
             .ValueGeneratedNever();
 
         builder.Property(e => e.RegionId)
@@ -21,7 +21,7 @@ public class TerritoryConfiguration : AuditableConfiguration<Territory>
 
         builder.Property(e => e.TerritoryDescription)
             .IsRequired()
-            .HasMaxLength(50);
+            .HasMaxLength(Territory.TerritoryDescriptionMaxLength);
 
         builder.HasOne(d => d.Region)
             .WithMany(p => p.Territories)

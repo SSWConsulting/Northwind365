@@ -243,6 +243,28 @@ public class ProductTests
     }
 
     [Fact]
+    public void UpdateQuantityPerUnit_GivenMaximumLength_SetsIt()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+
+        product.UpdateQuantityPerUnit(new string('q', Product.QuantityPerUnitMaxLength));
+
+        product.QuantityPerUnit.Should().HaveLength(30);
+    }
+
+    [Fact]
+    public void UpdateQuantityPerUnit_GivenTooLong_ThrowsAndKeepsValue()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+        product.UpdateQuantityPerUnit("10 boxes x 20 bags");
+
+        var act = () => product.UpdateQuantityPerUnit(new string('q', Product.QuantityPerUnitMaxLength + 1));
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+        product.QuantityPerUnit.Should().Be("10 boxes x 20 bags");
+    }
+
+    [Fact]
     public void ProductErrors_ShouldHaveExpectedCodes()
     {
         ProductErrors.NotFound.Code.Should().Be("Product.NotFound");

@@ -18,21 +18,21 @@ public class EmployeeConfiguration : AuditableConfiguration<Employee>
         builder.ComplexProperty(e => e.Address, AddressConfiguration.BuildAction);
 
         builder.Property(e => e.Extension)
-            .HasMaxLength(4);
+            .HasMaxLength(Employee.ExtensionMaxLength);
 
         builder.Property(e => e.FirstName)
             .IsRequired()
-            .HasMaxLength(10);
+            .HasMaxLength(Employee.FirstNameMaxLength);
 
         builder.Property(e => e.HireDate)
             .HasColumnType("datetime");
 
         builder.Property(e => e.HomePhone)
-            .HasMaxLength(24);
+            .HasMaxLength(Employee.HomePhoneMaxLength);
 
         builder.Property(e => e.LastName)
             .IsRequired()
-            .HasMaxLength(20);
+            .HasMaxLength(Employee.LastNameMaxLength);
 
         builder.Property(e => e.Notes)
             .HasColumnType("ntext");
@@ -41,13 +41,13 @@ public class EmployeeConfiguration : AuditableConfiguration<Employee>
             .HasColumnType("image");
 
         builder.Property(e => e.PhotoPath)
-            .HasMaxLength(255);
+            .HasMaxLength(Employee.PhotoPathMaxLength);
 
         builder.Property(e => e.Title)
-            .HasMaxLength(50);
+            .HasMaxLength(Employee.TitleMaxLength);
 
         builder.Property(e => e.TitleOfCourtesy)
-            .HasMaxLength(25);
+            .HasMaxLength(Employee.TitleOfCourtesyMaxLength);
 
         builder.HasOne(d => d.Manager)
             .WithMany(p => p.DirectReports)

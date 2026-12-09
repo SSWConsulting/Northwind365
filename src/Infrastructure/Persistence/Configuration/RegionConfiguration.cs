@@ -17,6 +17,6 @@ public class RegionConfiguration : AuditableConfiguration<Region>
 
         builder.Property(e => e.RegionDescription)
             .IsRequired()
-            .HasMaxLength(50);
+            .HasMaxLength(Region.RegionDescriptionMaxLength);
     }
 }
