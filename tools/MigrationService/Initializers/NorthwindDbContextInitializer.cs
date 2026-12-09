@@ -73,7 +73,7 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
             // seeded data is unchanged; if one did, the fallback below would draw two more random values and the
             // data seeded after it would differ
             var id = CustomerId.From(f.Commerce.Ean8());
-            var companyName = f.Company.CompanyName(0);
+            var companyName = f.Company.CompanyName(0).Truncate(Customer.CompanyNameMaxLength);
             var contactName = f.Name.FullName();
             var contactTitle = f.Name.JobTitle();
             var address = _addressFaker.Generate();
@@ -156,11 +156,11 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
 
     private readonly Faker<Address> _addressFaker = new Faker<Address>()
         .CustomInstantiator(f => Address.Create(
-            f.Address.StreetAddress(),
-            f.Address.City(),
-            f.Address.State(),
-            new PostCode(f.Address.ZipCode().Truncate(30)),
-            new Country(f.Address.Country().Truncate(15))
+            f.Address.StreetAddress().Truncate(Address.Line1MaxLength),
+            f.Address.City().Truncate(Address.CityMaxLength),
+            f.Address.State().Truncate(Address.RegionMaxLength),
+            new PostCode(f.Address.ZipCode().Truncate(PostCode.NumberMaxLength)),
+            new Country(f.Address.Country().Truncate(Country.NameMaxLength))
             ));
 
     private async Task SeedEmployeesAsync(CancellationToken cancellationToken)

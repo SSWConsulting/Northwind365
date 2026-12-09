@@ -1,4 +1,5 @@
-using static Northwind.Application.UseCases.Customers.CustomerValidationRules;
+using Northwind.Domain.Common;
+using Northwind.Domain.Customers;
 
 namespace Northwind.Application.UseCases.Customers;
 
@@ -31,16 +32,16 @@ internal abstract class CustomerCommandValidator<T> : AbstractValidator<T> where
 {
     protected CustomerCommandValidator()
     {
-        RuleFor(x => x.Id).NotEmpty().MaximumLength(IdMaxLength);
-        RuleFor(x => x.Address).NotNull().MaximumLength(AddressMaxLength);
-        RuleFor(x => x.City).NotNull().MaximumLength(CityMaxLength);
-        RuleFor(x => x.CompanyName).NotEmpty().MaximumLength(CompanyNameMaxLength);
-        RuleFor(x => x.ContactName).NotNull().MaximumLength(ContactNameMaxLength);
-        RuleFor(x => x.ContactTitle).NotNull().MaximumLength(ContactTitleMaxLength);
-        RuleFor(x => x.Country).NotNull().MaximumLength(CountryMaxLength);
-        RuleFor(x => x.Fax).NotNull().MaximumLength(PhoneMaxLength);
-        RuleFor(x => x.Phone).NotNull().MaximumLength(PhoneMaxLength);
-        RuleFor(x => x.PostalCode).NotNull().MaximumLength(PostalCodeMaxLength);
-        RuleFor(x => x.Region).NotNull().MaximumLength(RegionMaxLength);
+        RuleFor(x => x.Id).NotEmpty().MaximumLength(Customer.IdMaxLength);
+        RuleFor(x => x.Address).NotNull().MaximumLength(Address.Line1MaxLength);
+        RuleFor(x => x.City).NotNull().MaximumLength(Address.CityMaxLength);
+        RuleFor(x => x.CompanyName).NotEmpty().MaximumLength(Customer.CompanyNameMaxLength);
+        RuleFor(x => x.ContactName).NotNull().MaximumLength(Customer.ContactNameMaxLength);
+        RuleFor(x => x.ContactTitle).NotNull().MaximumLength(Customer.ContactTitleMaxLength);
+        RuleFor(x => x.Country).NotNull().MaximumLength(Country.NameMaxLength);
+        RuleFor(x => x.Fax).NotNull().MaximumLength(Phone.NumberMaxLength);
+        RuleFor(x => x.Phone).NotNull().MaximumLength(Phone.NumberMaxLength);
+        RuleFor(x => x.PostalCode).NotNull().MaximumLength(PostCode.NumberMaxLength);
+        RuleFor(x => x.Region).NotNull().MaximumLength(Address.RegionMaxLength);
     }
 }

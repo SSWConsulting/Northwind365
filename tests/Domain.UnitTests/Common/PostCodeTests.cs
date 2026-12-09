@@ -29,4 +29,18 @@ public class PostCodeTests
         // Assert
         result.Should().BeFalse();
     }
+
+    [Fact]
+    public void Constructor_GivenMaximumLength_Succeeds()
+    {
+        new PostCode(new string('1', PostCode.NumberMaxLength)).Number.Should().HaveLength(10);
+    }
+
+    [Fact]
+    public void Constructor_GivenTooLong_Throws()
+    {
+        var act = () => new PostCode(new string('1', PostCode.NumberMaxLength + 1));
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
 }

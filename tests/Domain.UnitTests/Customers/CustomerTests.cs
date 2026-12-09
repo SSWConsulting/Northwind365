@@ -116,6 +116,59 @@ public class CustomerTests
     }
 
     [Fact]
+    public void Create_GivenMaximumIdAndCompanyNameLengths_Succeeds()
+    {
+        var result = Customer.Create(CustomerId.From(new string('A', Customer.IdMaxLength)),
+            new string('c', Customer.CompanyNameMaxLength), "Maria Anders", "Sales Representative",
+            QueenslandAddress(), new Phone(QueenslandLandline), new Phone(QueenslandLandline));
+
+        result.IsError.Should().BeFalse();
+        result.Value.Id.Value.Should().HaveLength(10);
+        result.Value.CompanyName.Should().HaveLength(40);
+    }
+
+    [Fact]
+    public void Create_GivenIdTooLong_Throws()
+    {
+        var act = () => Customer.Create(CustomerId.From(new string('A', Customer.IdMaxLength + 1)),
+            "Alfreds Futterkiste", "Maria Anders", "Sales Representative", QueenslandAddress(),
+            new Phone(QueenslandLandline), new Phone(QueenslandLandline));
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void Create_GivenCompanyNameTooLong_Throws()
+    {
+        var act = () => Customer.Create(CustomerId.From("ALFKI"), new string('c', Customer.CompanyNameMaxLength + 1),
+            "Maria Anders", "Sales Representative", QueenslandAddress(), new Phone(QueenslandLandline),
+            new Phone(QueenslandLandline));
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void UpdateCompanyName_GivenMaximumLength_Succeeds()
+    {
+        var customer = CreateCustomer();
+
+        customer.UpdateCompanyName(new string('c', Customer.CompanyNameMaxLength));
+
+        customer.CompanyName.Should().HaveLength(40);
+    }
+
+    [Fact]
+    public void UpdateCompanyName_GivenTooLong_ThrowsAndKeepsName()
+    {
+        var customer = CreateCustomer();
+
+        var act = () => customer.UpdateCompanyName(new string('c', Customer.CompanyNameMaxLength + 1));
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+        customer.CompanyName.Should().Be("Alfreds Futterkiste");
+    }
+
+    [Fact]
     public void CanDelete_GivenNoOrders_ReturnsTrue()
     {
         CreateCustomer().CanDelete().Should().BeTrue();

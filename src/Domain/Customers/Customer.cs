@@ -27,6 +27,12 @@ public class Customer : AggregateRoot<CustomerId>
     public static ErrorOr<Customer> Create(CustomerId customerId, string companyName, string contactName,
         string contactTitle, Address address, Phone phone, Phone fax)
     {
+        // Null is tolerated, as it was before the move to BCL guards
+        if (customerId.Value is not null)
+            ThrowIfGreaterThan(customerId.Value.Length, IdMaxLength, nameof(customerId));
+
+        ThrowIfCompanyNameTooLong(companyName);
+
         var customer = new Customer { Id = customerId, CompanyName = companyName };
 
         // The address first, as it decides whether the Queensland phone and fax rules apply
@@ -105,7 +111,15 @@ public class Customer : AggregateRoot<CustomerId>
     public void UpdateCompanyName(string companyName)
     {
         ThrowIfNullOrWhiteSpace(companyName);
+        ThrowIfCompanyNameTooLong(companyName);
         CompanyName = companyName;
+    }
+
+    // Create has always accepted a null company name, so null is tolerated here
+    private static void ThrowIfCompanyNameTooLong(string companyName)
+    {
+        if (companyName is not null)
+            ThrowIfGreaterThan(companyName.Length, CompanyNameMaxLength, nameof(companyName));
     }
 
     public bool CanDelete()

@@ -11,10 +11,10 @@ public static class SupplierFactory
         f.Name.FullName(),
         f.Name.JobTitle(),
         Address.Create(
-            f.Address.StreetAddress(),
-            f.Address.City(),
-            f.Address.State(),
-            new PostCode(f.Address.ZipCode()),
+            Truncate(f.Address.StreetAddress(), Address.Line1MaxLength),
+            Truncate(f.Address.City(), Address.CityMaxLength),
+            Truncate(f.Address.State(), Address.RegionMaxLength),
+            new PostCode(Truncate(f.Address.ZipCode(), PostCode.NumberMaxLength)),
             new Country(Truncate(f.Address.Country(), Country.NameMaxLength))
         ),
         f.Phone.PhoneNumber(),

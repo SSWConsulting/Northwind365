@@ -9,14 +9,14 @@ public static class CustomerFactory
     private static readonly Faker<Customer> Faker = new Faker<Customer>().CustomInstantiator(f =>
     {
         var id = CustomerId.From(f.Commerce.Ean8());
-        var companyName = f.Company.CompanyName(0);
+        var companyName = Truncate(f.Company.CompanyName(0), Customer.CompanyNameMaxLength);
         var contactName = f.Name.FullName();
         var contactTitle = f.Name.JobTitle();
         var address = Address.Create(
-            f.Address.StreetAddress(),
-            f.Address.City(),
-            f.Address.State(),
-            new PostCode(f.Address.ZipCode()),
+            Truncate(f.Address.StreetAddress(), Address.Line1MaxLength),
+            Truncate(f.Address.City(), Address.CityMaxLength),
+            Truncate(f.Address.State(), Address.RegionMaxLength),
+            new PostCode(Truncate(f.Address.ZipCode(), PostCode.NumberMaxLength)),
             new Country(Truncate(f.Address.Country(), Country.NameMaxLength)));
 
         var customer = Customer.Create(id, companyName, contactName, contactTitle, address,

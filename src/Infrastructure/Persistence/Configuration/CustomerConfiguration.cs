@@ -23,9 +23,9 @@ public class CustomerConfiguration : AuditableConfiguration<Customer>
 
         builder.Property(e => e.ContactTitle).HasMaxLength(Customer.ContactTitleMaxLength);
 
-        builder.ComplexProperty(e => e.Fax, faxBuilder => faxBuilder.Property(m => m.Number).HasMaxLength(24));
+        builder.ComplexProperty(e => e.Fax, faxBuilder => faxBuilder.Property(m => m.Number).HasMaxLength(Phone.NumberMaxLength));
 
-        builder.ComplexProperty(e => e.Phone, phoneBuilder => phoneBuilder.Property(m => m.Number).HasMaxLength(24));
+        builder.ComplexProperty(e => e.Phone, phoneBuilder => phoneBuilder.Property(m => m.Number).HasMaxLength(Phone.NumberMaxLength));
 
         // The Customer-to-Orders relationship (foreign key Order.CustomerId) is configured once, in OrderConfiguration
     }
