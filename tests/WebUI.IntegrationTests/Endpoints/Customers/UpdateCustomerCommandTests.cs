@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Northwind.Application.UseCases.Customers.Commands.UpdateCustomer;
+using Northwind.Domain.Common;
 using Northwind.Domain.Customers;
 using Northwind.WebUI.IntegrationTests.Common;
 using Northwind.WebUI.IntegrationTests.Common.Factories;
@@ -211,6 +212,91 @@ public class UpdateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
         problem.Errors.Keys.Should().BeEquivalentTo(
         [
             "Address", "City", "CompanyName", "ContactName", "ContactTitle", "Country", "Fax", "Phone",
+            "PostalCode", "Region"
+        ]);
+    }
+
+    [Fact]
+    public async Task Command_WithEmptyCompanyName_ShouldReturnValidationProblemForCompanyName()
+    {
+        // Arrange
+        var customer = CustomerFactory.Generate("ALFKI");
+        await AddAsync(customer);
+        var client = await GetAuthenticatedClientAsync();
+        var command = ValidCommand("ALFKI") with { CompanyName = "" };
+
+        // Act
+        var response = await client.PutAsJsonAsync("/api/customers/ALFKI", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["CompanyName"]);
+    }
+
+    [Fact]
+    public async Task Command_WithFieldsAtTheirMaximumLengths_ShouldReturnNoContentAndUpdateCustomer()
+    {
+        // Arrange
+        var id = new string('1', Customer.IdMaxLength);
+        var customer = CustomerFactory.Generate(id);
+        await AddAsync(customer);
+        var client = await GetAuthenticatedClientAsync();
+        var command = new UpdateCustomerCommand(
+            Id: id,
+            Address: new string('a', Address.Line1MaxLength),
+            City: new string('b', Address.CityMaxLength),
+            CompanyName: new string('c', Customer.CompanyNameMaxLength),
+            ContactName: new string('d', Customer.ContactNameMaxLength),
+            ContactTitle: new string('e', Customer.ContactTitleMaxLength),
+            Country: new string('f', Country.NameMaxLength),
+            Fax: new string('2', Phone.NumberMaxLength),
+            Phone: new string('3', Phone.NumberMaxLength),
+            PostalCode: new string('4', PostCode.NumberMaxLength),
+            Region: new string('g', Address.RegionMaxLength));
+
+        // Act
+        var response = await client.PutAsJsonAsync($"/api/customers/{id}", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var updated = await GetQueryable<Customer>().SingleAsync(CancellationToken);
+        updated.CompanyName.Should().Be(command.CompanyName);
+        updated.ContactTitle.Should().Be(command.ContactTitle);
+        updated.Address.City.Should().Be(command.City);
+        updated.Address.PostalCode.Number.Should().Be(command.PostalCode);
+        updated.Fax.Number.Should().Be(command.Fax);
+    }
+
+    [Fact]
+    public async Task Command_WithFieldsOverTheirMaximumLengths_ShouldReturnValidationProblemKeyedByPropertyName()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        // The ID comes from the route. The validator runs before the handler looks the customer up
+        var id = new string('1', Customer.IdMaxLength + 1);
+        var command = new UpdateCustomerCommand(
+            Id: id,
+            Address: new string('a', Address.Line1MaxLength + 1),
+            City: new string('b', Address.CityMaxLength + 1),
+            CompanyName: new string('c', Customer.CompanyNameMaxLength + 1),
+            ContactName: new string('d', Customer.ContactNameMaxLength + 1),
+            ContactTitle: new string('e', Customer.ContactTitleMaxLength + 1),
+            Country: new string('f', Country.NameMaxLength + 1),
+            Fax: new string('2', Phone.NumberMaxLength + 1),
+            Phone: new string('3', Phone.NumberMaxLength + 1),
+            PostalCode: new string('4', PostCode.NumberMaxLength + 1),
+            Region: new string('g', Address.RegionMaxLength + 1));
+
+        // Act
+        var response = await client.PutAsJsonAsync($"/api/customers/{id}", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(
+        [
+            "Id", "Address", "City", "CompanyName", "ContactName", "ContactTitle", "Country", "Fax", "Phone",
             "PostalCode", "Region"
         ]);
     }
