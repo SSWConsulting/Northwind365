@@ -17,11 +17,9 @@ Conventions, migrations and coding patterns for the Domain, Application, Infrast
 
 ## EF Migrations
 
-There are two contexts, so `--context` is required on every command. Run from the repository root with the .NET 11 SDK and `dotnet-ef` 11. The startup project (`src/WebUI`) throws when `ConnectionStrings:Northwind` is missing, and outside Aspire nothing sets it, so set it in the shell first. These commands only build the model, so the value is never connected to:
+There are two contexts, so `--context` is required on every command. Run from the repository root with the .NET 11 SDK and `dotnet-ef` 11:
 
 ```bash
-export ConnectionStrings__Northwind="Server=localhost;Database=Northwind;Encrypt=False"
-
 # Northwind data
 dotnet ef migrations add YourMigration --context NorthwindDbContext --project ./src/Infrastructure --startup-project ./src/WebUI --output-dir ./Persistence/Migrations
 

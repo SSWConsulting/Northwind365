@@ -96,11 +96,9 @@ docs/adr/          Architecture decision records
 
 ### Database migrations
 
-There are two DbContexts, `NorthwindDbContext` and `NorthwindIdentityDbContext`, so `--context` is required. Outside Aspire the web project has no connection string and refuses to start, so set one first; these commands only build the model and never connect to it:
+There are two DbContexts, `NorthwindDbContext` and `NorthwindIdentityDbContext`, so `--context` is required:
 
 ```bash
-export ConnectionStrings__Northwind="Server=localhost;Database=Northwind;Encrypt=False"
-
 dotnet ef migrations add <Name> --context NorthwindDbContext --project ./src/Infrastructure --startup-project ./src/WebUI --output-dir ./Persistence/Migrations
 dotnet ef migrations add <Name> --context NorthwindIdentityDbContext --project ./src/Infrastructure --startup-project ./src/WebUI --output-dir ./Identity/Migrations
 ```
