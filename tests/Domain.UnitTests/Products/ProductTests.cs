@@ -80,6 +80,44 @@ public class ProductTests
     }
 
     [Fact]
+    public void Create_GivenMaximumPrice_SetsIt()
+    {
+        var product = Product.Create("Chai", null, null, Product.UnitPriceMax, false);
+
+        product.UnitPrice.Should().Be(922_337_203_685_477.5807m);
+    }
+
+    [Fact]
+    public void Create_GivenPriceJustOverMaximum_Throws()
+    {
+        var act = () => Product.Create("Chai", null, null, Product.UnitPriceMax + 0.0001m, false);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void UpdateProduct_GivenMaximumPrice_SetsIt()
+    {
+        var product = Product.Create("Chai", null, null, 18m, false);
+
+        product.UpdateProduct("Chai", null, null, Product.UnitPriceMax, false);
+
+        product.UnitPrice.Should().Be(Product.UnitPriceMax);
+    }
+
+    [Fact]
+    public void UpdateProduct_GivenPriceJustOverMaximum_ThrowsAndKeepsValues()
+    {
+        var product = Product.Create("Chai", null, null, 18m, false);
+
+        var act = () => product.UpdateProduct("Chang", null, null, Product.UnitPriceMax + 0.0001m, true);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+        product.ProductName.Should().Be("Chai");
+        product.UnitPrice.Should().Be(18m);
+    }
+
+    [Fact]
     public void UpdateProduct_GivenNegativePrice_ThrowsAndKeepsValues()
     {
         var product = Product.Create("Chai", null, null, 18m, false);

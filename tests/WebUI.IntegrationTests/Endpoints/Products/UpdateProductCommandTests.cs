@@ -72,6 +72,26 @@ public class UpdateProductCommandTests(TestingDatabaseFixture fixture) : Integra
     }
 
     [Fact]
+    public async Task Command_WithUnitPriceOverTheMoneyLimit_ShouldReturnValidationProblemAndKeepPrice()
+    {
+        // Arrange
+        var product = ProductFactory.Generate("Chai", 18.00m, null, null);
+        await AddAsync(product);
+        var client = await GetAuthenticatedClientAsync();
+        var command = new UpdateProductCommand(product.Id.Value, "Chai", 1000000000000000m, null, null, false);
+
+        // Act
+        var response = await client.PutAsJsonAsync("/api/products", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["UnitPrice"]);
+        var stored = await GetQueryable<Product>().SingleAsync(CancellationToken);
+        stored.UnitPrice.Should().Be(18.00m);
+    }
+
+    [Fact]
     public async Task Command_WithNegativeUnitPrice_ShouldReturnValidationProblemAndKeepPrice()
     {
         // Arrange

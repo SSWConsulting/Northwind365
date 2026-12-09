@@ -40,6 +40,6 @@ internal sealed class CreateProductCommandValidator : AbstractValidator<CreatePr
     public CreateProductCommandValidator()
     {
         RuleFor(x => x.ProductName).NotEmpty().MaximumLength(Product.ProductNameMaxLength);
-        RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0).LessThanOrEqualTo(Product.UnitPriceMax);
     }
 }
