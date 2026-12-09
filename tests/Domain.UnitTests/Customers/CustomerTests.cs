@@ -91,6 +91,30 @@ public class CustomerTests
         result.IsError.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("", QueenslandLandline)]
+    [InlineData(QueenslandLandline, "")]
+    [InlineData("", "")]
+    public void Create_GivenQueenslandCustomerAndEmptyPhoneOrFax_Succeeds(string phone, string fax)
+    {
+        var result = Customer.Create(CustomerId.From("ALFKI"), "Alfreds Futterkiste", "Maria Anders",
+            "Sales Representative", QueenslandAddress(), new Phone(phone), new Phone(fax));
+
+        result.IsError.Should().BeFalse();
+        result.Value.Phone.Number.Should().Be(phone);
+        result.Value.Fax.Number.Should().Be(fax);
+    }
+
+    [Fact]
+    public void Create_GivenQueenslandCustomerAndEmptyFaxButNonQueenslandPhone_ReturnsPhoneErrorOnly()
+    {
+        var result = Customer.Create(CustomerId.From("ALFKI"), "Alfreds Futterkiste", "Maria Anders",
+            "Sales Representative", QueenslandAddress(), new Phone(VictorianLandline), new Phone(""));
+
+        result.IsError.Should().BeTrue();
+        result.Errors.Should().ContainSingle().Which.Should().Be(CustomerErrors.PhoneNotInQueensland);
+    }
+
     [Fact]
     public void CanDelete_GivenNoOrders_ReturnsTrue()
     {
@@ -240,6 +264,28 @@ public class CustomerTests
 
         result.IsError.Should().BeFalse();
         customer.Fax.Number.Should().Be("0399999999");
+    }
+
+    [Fact]
+    public void UpdatePhone_GivenQueenslandCustomerAndEmptyPhone_Succeeds()
+    {
+        var customer = CreateCustomer(postCode: "4000", phone: QueenslandLandline, fax: QueenslandLandline);
+
+        var result = customer.UpdatePhone(new Phone(""));
+
+        result.IsError.Should().BeFalse();
+        customer.Phone.Number.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void UpdateFax_GivenQueenslandCustomerAndEmptyFax_Succeeds()
+    {
+        var customer = CreateCustomer(postCode: "4000", phone: QueenslandLandline, fax: QueenslandLandline);
+
+        var result = customer.UpdateFax(new Phone(""));
+
+        result.IsError.Should().BeFalse();
+        customer.Fax.Number.Should().BeEmpty();
     }
 
     [Fact]

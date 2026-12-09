@@ -29,4 +29,22 @@ public class PhoneTests
         // Assert
         result.Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData("0733333333", true)]
+    [InlineData("0", true)]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    [InlineData(null, false)]
+    public void HasNumber_ReturnsWhetherANumberIsPresent(string? number, bool expected)
+    {
+        new Phone(number!).HasNumber.Should().Be(expected);
+    }
+
+    [Fact]
+    public void IsQueenslandLandline_GivenNoNumber_ReturnsFalse()
+    {
+        new Phone(null!).IsQueenslandLandLine.Should().BeFalse();
+        new Phone("").IsQueenslandLandLine.Should().BeFalse();
+    }
 }

@@ -21,7 +21,8 @@ public class Customer : AggregateRoot<CustomerId>
     /// <summary>
     /// Creates a customer, or returns <see cref="CustomerErrors.PhoneNotInQueensland"/> and
     /// <see cref="CustomerErrors.FaxNotInQueensland"/> when a Queensland customer's numbers break the same rule
-    /// <see cref="UpdatePhone"/> and <see cref="UpdateFax"/> enforce.
+    /// <see cref="UpdatePhone"/> and <see cref="UpdateFax"/> enforce. A customer may have no phone or no fax (an
+    /// empty number), and the rule applies only to a number that is present.
     /// </summary>
     public static ErrorOr<Customer> Create(CustomerId customerId, string companyName, string contactName,
         string contactTitle, Address address, Phone phone, Phone fax)
@@ -73,9 +74,13 @@ public class Customer : AggregateRoot<CustomerId>
         ContactTitle = contactTitle!;
     }
 
+    /// <summary>
+    /// Sets the phone. For a Queensland customer a phone that is present must be a Queensland land line; an empty
+    /// phone is accepted.
+    /// </summary>
     public ErrorOr<Success> UpdatePhone(Phone phone)
     {
-        if (IsInQueensland && !phone.IsQueenslandLandLine)
+        if (IsInQueensland && phone.HasNumber && !phone.IsQueenslandLandLine)
             return CustomerErrors.PhoneNotInQueensland;
 
         Phone = phone;
@@ -83,9 +88,13 @@ public class Customer : AggregateRoot<CustomerId>
         return Result.Success;
     }
 
+    /// <summary>
+    /// Sets the fax. For a Queensland customer a fax that is present must be a Queensland land line; an empty fax
+    /// is accepted.
+    /// </summary>
     public ErrorOr<Success> UpdateFax(Phone fax)
     {
-        if (IsInQueensland && !fax.IsQueenslandLandLine)
+        if (IsInQueensland && fax.HasNumber && !fax.IsQueenslandLandLine)
             return CustomerErrors.FaxNotInQueensland;
 
         Fax = fax;

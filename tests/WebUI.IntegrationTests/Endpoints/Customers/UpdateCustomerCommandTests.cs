@@ -137,6 +137,34 @@ public class UpdateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
     }
 
     [Theory]
+    [InlineData("0712345678", "")]
+    [InlineData("", "0712345678")]
+    [InlineData("", "")]
+    public async Task Command_ForQueenslandCustomerWithNoPhoneOrFax_ShouldReturnNoContent(string phone, string fax)
+    {
+        // Arrange
+        var customer = CustomerFactory.GenerateInQueensland(phone: "0712345678", fax: "0787654321");
+        await AddAsync(customer);
+        var client = await GetAuthenticatedClientAsync();
+        var command = ValidCommand(customer.Id.Value) with
+        {
+            Country = "Australia",
+            PostalCode = "4000",
+            Phone = phone,
+            Fax = fax
+        };
+
+        // Act
+        var response = await client.PutAsJsonAsync($"/api/customers/{command.Id}", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var stored = await GetQueryable<Customer>().SingleAsync(CancellationToken);
+        stored.Phone.Number.Should().Be(phone);
+        stored.Fax.Number.Should().Be(fax);
+    }
+
+    [Theory]
     [InlineData(nameof(UpdateCustomerCommand.Address))]
     [InlineData(nameof(UpdateCustomerCommand.City))]
     [InlineData(nameof(UpdateCustomerCommand.CompanyName))]

@@ -254,4 +254,30 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
         customer.Phone.Number.Should().Be("0712345678");
         customer.Fax.Number.Should().Be("0787654321");
     }
+
+    [Theory]
+    [InlineData("0712345678", "")]
+    [InlineData("", "0712345678")]
+    [InlineData("", "")]
+    public async Task Command_ForQueenslandCustomerWithNoPhoneOrFax_ShouldReturnCreated(string phone, string fax)
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = ValidCommand() with
+        {
+            Country = "Australia",
+            PostalCode = "4000",
+            Phone = phone,
+            Fax = fax
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/customers", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var customer = await GetQueryable<Customer>().SingleAsync(CancellationToken);
+        customer.Phone.Number.Should().Be(phone);
+        customer.Fax.Number.Should().Be(fax);
+    }
 }
