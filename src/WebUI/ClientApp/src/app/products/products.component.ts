@@ -3,7 +3,8 @@ import { Client, ProductsListVm } from '../northwind-traders-api';
 import { saveAs } from 'file-saver';
 
 @Component({
-  templateUrl: './products.component.html'
+    templateUrl: './products.component.html',
+    standalone: false
 })
 export class ProductsComponent implements OnInit {
   private client = inject(Client);

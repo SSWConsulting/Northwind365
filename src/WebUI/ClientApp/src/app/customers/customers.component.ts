@@ -5,8 +5,9 @@ import { BsModalService } from 'ngx-bootstrap/modal';
 import { saveAs } from 'file-saver';
 
 @Component({
-  selector: 'app-customers',
-  templateUrl: './customers.component.html'
+    selector: 'app-customers',
+    templateUrl: './customers.component.html',
+    standalone: false
 })
 export class CustomersComponent implements OnInit {
   private client = inject(Client);

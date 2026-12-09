@@ -49,8 +49,8 @@ You will need the following tools:
 * [.NET 11 SDK](https://dotnet.microsoft.com/en-us/download) (the version is pinned in `global.json`)
 * [Docker](https://www.docker.com/products/docker-desktop/) - Aspire runs SQL Server in a container, and the integration tests use one
 * [Aspire CLI](https://aspire.dev/get-started/install-cli/)
-* [Node.js](https://nodejs.org/en/) version 20.10 LTS or later - Recommended to install using [nvm](https://github.com/nvm-sh/nvm) or [nvm for Windows](https://github.com/coreybutler/nvm-windows)
-* Angular CLI (version 17 or later) - install by running `npm install -g @angular/cli`
+* [Node.js](https://nodejs.org/en/) version `^20.19.0`, `^22.12.0` or `>=24.0.0` (the range Angular 21 supports) - Recommended to install using [nvm](https://github.com/nvm-sh/nvm) or [nvm for Windows](https://github.com/coreybutler/nvm-windows)
+* Angular CLI (version 21) - install by running `npm install -g @angular/cli@21`
 
 ### Run the application
 
@@ -123,7 +123,7 @@ Add `-p:SkipNSwag=true` to skip generation. Commit the regenerated files with yo
 * ASP.NET Core 11
 * Entity Framework Core 11
 * .NET Aspire
-* Angular 17
+* Angular 21
 
 ### Other Packages
 
