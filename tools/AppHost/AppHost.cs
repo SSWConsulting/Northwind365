@@ -1,5 +1,4 @@
 using AppHost.Commands;
-using Azure.Provisioning;
 using Azure.Provisioning.AppService;
 
 var builder = DistributedApplication.CreateBuilder(args);
@@ -40,18 +39,8 @@ var db = sqlServer
 var migrationService = builder.AddDotnetProject("migrations", "../MigrationService/MigrationService.csproj")
     .PublishAsAzureAppServiceWebsite((_, site) =>
     {
-        const string envNetCoreEnvironment = "ASPNETCORE_ENVIRONMENT";
-
         // Needed for hosted service to run
         site.SiteConfig.IsAlwaysOn = true;
-
-        // Dynamically set environment, so we can enable seeding of data (only happens in 'development')
-        var environment = Environment.GetEnvironmentVariable(envNetCoreEnvironment);
-        if (string.IsNullOrWhiteSpace(environment))
-            return;
-
-        var envSetting = new AppServiceNameValuePair { Name = envNetCoreEnvironment, Value = environment };
-        site.SiteConfig.AppSettings.Add(new BicepValue<AppServiceNameValuePair>(envSetting));
     })
     .WithReference(db)
     .WaitFor(sqlServer);
