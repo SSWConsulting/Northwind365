@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@angular/build": "^21.2.32",
-    "@angular/cli": "^21.2.32",
+    "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^21.2.27",
     "@types/file-saver": "^2.0.7",
     "@types/jasmine": "~4.6.6",
