@@ -24,27 +24,33 @@ import { ToastrModule } from 'ngx-toastr';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 
-@NgModule({ declarations: [
-        AppComponent,
-        NavTopMenuComponent,
-        NavSideMenuComponent,
-        HomeComponent,
-        ProductsComponent,
-        CustomersComponent,
-        CustomerDetailComponent,
-        CamelCaseToText
-    ],
-    bootstrap: [AppComponent], imports: [BrowserModule,
-        BrowserAnimationsModule,
-        FormsModule,
-        AppIconsModule,
-        AppRoutingModule,
-        ApiAuthorizationModule,
-        ModalModule,
-        ToastrModule.forRoot()], providers: [
-        { provide: HTTP_INTERCEPTORS, useClass: AuthorizeInterceptor, multi: true },
-        { provide: API_BASE_URL, useValue: environment.apiBaseUrl },
-        Client,
-        provideHttpClient(withInterceptorsFromDi()),
-    ] })
+@NgModule({
+  declarations: [
+    AppComponent,
+    NavTopMenuComponent,
+    NavSideMenuComponent,
+    HomeComponent,
+    ProductsComponent,
+    CustomersComponent,
+    CustomerDetailComponent,
+    CamelCaseToText
+  ],
+  bootstrap: [AppComponent],
+  imports: [
+    BrowserModule,
+    BrowserAnimationsModule,
+    FormsModule,
+    AppIconsModule,
+    AppRoutingModule,
+    ApiAuthorizationModule,
+    ModalModule,
+    ToastrModule.forRoot()
+  ],
+  providers: [
+    { provide: HTTP_INTERCEPTORS, useClass: AuthorizeInterceptor, multi: true },
+    { provide: API_BASE_URL, useValue: environment.apiBaseUrl },
+    Client,
+    provideHttpClient(withInterceptorsFromDi())
+  ]
+})
 export class AppModule { }
