@@ -1,13 +1,16 @@
-using Ardalis.GuardClauses;
-using Northwind.Domain.Common.Base;
-
 namespace Northwind.Domain.Common;
 
-public record Country : ValueObject
+public record Country : IValueObject
 {
+    public const int NameMaxLength = 15;
+
     public Country(string countryName)
     {
-        this.Name = Guard.Against.StringLength(countryName, 15);
+        // Null is tolerated, as it was before the move to BCL guards
+        if (countryName is not null)
+            ThrowIfGreaterThan(countryName.Length, NameMaxLength, nameof(countryName));
+
+        Name = countryName!;
     }
 
     // Needed for EF Core
@@ -19,6 +22,6 @@ public record Country : ValueObject
 
     public void Deconstruct(out string name)
     {
-        name = this.Name;
+        name = Name;
     }
 }

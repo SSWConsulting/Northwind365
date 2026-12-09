@@ -1,5 +1,4 @@
-﻿using Northwind.Domain.Common;
-using Northwind.Domain.Common.Base;
+using Northwind.Domain.Common;
 using Northwind.Domain.Customers;
 using Northwind.Domain.Employees;
 using Northwind.Domain.Products;
@@ -7,9 +6,11 @@ using Northwind.Domain.Shipping;
 
 namespace Northwind.Domain.Orders;
 
-public readonly record struct OrderId(int Value);
+// For strongly typed IDs, check out the rule: https://www.ssw.com.au/rules/do-you-use-strongly-typed-ids/
+[ValueObject<int>]
+public readonly partial struct OrderId;
 
-public class Order : BaseEntity<OrderId>
+public class Order : AggregateRoot<OrderId>
 {
     public CustomerId CustomerId { get; private set; }
     public EmployeeId? EmployeeId { get; private set; }
@@ -26,8 +27,7 @@ public class Order : BaseEntity<OrderId>
     public Employee? Employee { get; private set; }
     public Shipper? Shipper { get; private set; }
 
-
-    private List<OrderDetail> _orderDetails = new();
+    private readonly List<OrderDetail> _orderDetails = [];
     public IEnumerable<OrderDetail> OrderDetails => _orderDetails.AsReadOnly();
 
     private Order() { }

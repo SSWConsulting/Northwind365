@@ -1,14 +1,12 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-    <PropertyGroup>
-        <TargetFramework>net8.0</TargetFramework>
-        <RootNamespace>Northwind.Domain</RootNamespace>
-        <AssemblyName>Northwind.Domain</AssemblyName>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-    </PropertyGroup>
-    <ItemGroup>
-      <PackageReference Include="Ardalis.GuardClauses" Version="4.2.0" />
-      <PackageReference Include="Ardalis.Specification" Version="7.0.0" />
-      <PackageReference Include="MediatR.Contracts" Version="2.0.1" />
-    </ItemGroup>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Northwind.Domain</RootNamespace>
+    <AssemblyName>Northwind.Domain</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Ardalis.Specification" />
+    <PackageReference Include="ErrorOr" />
+    <PackageReference Include="MediatR.Contracts" />
+    <PackageReference Include="Vogen" />
+  </ItemGroup>
 </Project>

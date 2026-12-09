@@ -6,12 +6,12 @@
 
 [![SSW TV | YouTube](https://img.shields.io/youtube/channel/views/UCBFgwtV9lIIhvoNh0xoQ7Pg?label=SSW%20TV%20%7C%20Views&style=social)](https://youtube.com/@SSWTV)
 
-[![.NET](https://github.com/SSWConsulting/Northwind365/actions/workflows/dotnet.yml/badge.svg)](https://github.com/SSWConsulting/Northwind365/actions/workflows/dotnet.yml)
+[![Build and test](https://github.com/SSWConsulting/Northwind365/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/SSWConsulting/Northwind365/actions/workflows/build-and-test.yml)
 [![contributions welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat)](https://github.com/SSWConsulting/Northwind365/issues)
 
 </div>
 
-Northwind 365 is a sample application built using .NET 8, ASP.NET Core, and Entity Framework Core.
+Northwind 365 is a sample application built using .NET 11, ASP.NET Core, Entity Framework Core and Angular. It follows the [SSW Clean Architecture template](https://github.com/SSWConsulting/SSW.CleanArchitecture/).
 
 The initial construction of this project is explained in the following blog posts:
 
@@ -46,60 +46,105 @@ Use these instructions to get the project up and running.
 You will need the following tools:
 
 * [Visual Studio or VS Code](https://visualstudio.microsoft.com/downloads/), or [Rider](https://www.jetbrains.com/rider/download/)
-* [.NET 8 SDK](https://dotnet.microsoft.com/en-us/download)
+* [.NET 11 SDK](https://dotnet.microsoft.com/en-us/download) (the version is pinned in `global.json`)
+* [Docker](https://www.docker.com/products/docker-desktop/) - Aspire runs SQL Server in a container, and the integration tests use one
+* [Aspire CLI](https://aspire.dev/get-started/install-cli/)
 * [Node.js](https://nodejs.org/en/) version 20.10 LTS or later - Recommended to install using [nvm](https://github.com/nvm-sh/nvm) or [nvm for Windows](https://github.com/coreybutler/nvm-windows)
 * Angular CLI (version 17 or later) - install by running `npm install -g @angular/cli`
 
-### Setup
+### Run the application
 
-Follow these steps to get your development environment set up:
-
-1. Clone the repository
-2. At the root directory, restore required packages by running:
+At the root directory, run:
 
 ```bash
- dotnet restore
+aspire run
 ```
 
-3. Next, build the solution by running:
+Aspire starts a SQL Server container, runs the migration service (applies the migrations for both DbContexts and seeds sample data in Development), and then starts the web app. The Aspire dashboard shows the URL of each resource.
+
+* Web UI: the Angular SPA is served by the web app. In Development the web app starts the SPA dev server at [https://localhost:44427/](https://localhost:44427/)
+* API reference (Scalar): `/scalar/v1` on the web app's HTTPS address, for example [https://localhost:44376/scalar/v1](https://localhost:44376/scalar/v1)
+* OpenAPI document: `/openapi/v1.json`
+
+The `WebUI` project doesn't start on its own unless `ConnectionStrings:Northwind` is set: the Aspire AppHost supplies it, and the migration service creates the database.
+
+To build and test without Aspire:
 
 ```bash
 dotnet build
+dotnet test
 ```
 
-5. Once the front end has started, within the `\src\WebUI` directory, launch the back end by running:
+The integration tests in `tests/WebUI.IntegrationTests` start SQL Server in Docker, so Docker must be running.
+
+### Project layout
+
+```
+src/
+  Domain/          Entities, value objects, specifications, domain events
+  Application/     Use cases (commands and queries), validators
+  Infrastructure/  EF Core, ASP.NET Core Identity, CSV export
+  WebUI/          Minimal API endpoints, OpenAPI, hosts the Angular app
+    ClientApp/     Angular SPA
+tools/
+  AppHost/         Aspire orchestration
+  MigrationService/ Migrations and seeding
+tests/
+  Architecture.Tests/  Domain.UnitTests/  WebUI.IntegrationTests/
+docs/adr/          Architecture decision records
+```
+
+### Database migrations
+
+There are two DbContexts, `NorthwindDbContext` and `NorthwindIdentityDbContext`, so `--context` is required:
 
 ```bash
-dotnet run
+dotnet ef migrations add <Name> --context NorthwindDbContext --project ./src/Infrastructure --startup-project ./src/WebUI --output-dir ./Persistence/Migrations
+dotnet ef migrations add <Name> --context NorthwindIdentityDbContext --project ./src/Infrastructure --startup-project ./src/WebUI --output-dir ./Identity/Migrations
 ```
 
-6. Launch [https://localhost:44427/](https://localhost:44427/) in your browser to view the Web UI
+Migrations are applied by the Aspire migration service, not when the web app starts.
 
-7. Launch [https://localhost:44376/api](http://localhost:44376/api) in your browser to view the API
+### Regenerating the TypeScript client
+
+The Angular app calls the API through a generated client, `src/WebUI/ClientApp/src/app/northwind-traders-api.ts`. A Debug build of `src/WebUI` writes the OpenAPI document to `src/WebUI/wwwroot/api/specification.json` and regenerates the client with NSwag:
+
+```bash
+dotnet build src/WebUI -c Debug
+```
+
+Add `-p:SkipNSwag=true` to skip generation. Commit the regenerated files with your API change.
 
 ## Technologies
 
-* .NET 8
-* ASP.NET Core 8
-* Entity Framework Core 8
-* Angular 15
+* .NET 11
+* ASP.NET Core 11
+* Entity Framework Core 11
+* .NET Aspire
+* Angular 17
 
 ### Other Packages
 
 * MediatR
 * FluentValidation
-* AutoMapper
+* ErrorOr
+* Vogen
 * Ardalis.Specification
-* Ardalis.GuardClauses
+* NSwag (TypeScript client generation) and Scalar (API reference)
 
 ### Testing Packages
 
-* xUnit
+* xUnit v3
 * NSubstitute
 * TestContainers
-* Fluent Assertions
+* AwesomeAssertions
+* NetArchTest
 * Respawn
 * Bogus
+
+## Architecture decisions
+
+Architecture decision records are in [docs/adr](docs/adr). `AGENTS.md` files at the root, in `src` and in `tests` describe the conventions for contributors and coding agents.
 
 ## Marketing
 

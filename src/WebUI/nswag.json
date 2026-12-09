@@ -1,20 +1,11 @@
 {
-  "runtime": "Net80",
+  "runtime": "Net110",
   "defaultVariables": null,
   "documentGenerator": {
-    "aspNetCoreToOpenApi": {
-      "project": "WebUI.csproj",
-      "documentName": "v1",
-      "msBuildProjectExtensionsPath": null,
-      "configuration": "$(Configuration)",
-      "runtime": null,
-      "targetFramework": null,
-      "noBuild": true,
-      "msBuildOutputPath": null,
-      "verbose": false,
-      "workingDirectory": null,
-      "aspNetCoreEnvironment": "Development",
-      "output": "wwwroot/api/specification.json",
+    "fromDocument": {
+      "json": "",
+      "url": "wwwroot/api/specification.json",
+      "output": null,
       "newLineBehavior": "Auto"
     }
   },

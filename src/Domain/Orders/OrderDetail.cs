@@ -1,10 +1,9 @@
-﻿using Northwind.Domain.Common.Base;
 using Northwind.Domain.Products;
 
 namespace Northwind.Domain.Orders;
 
-// NOTE: Note inheriting from BaseEntity as we have a composite PK
-public class OrderDetail : AuditableEntity
+// NOTE: Not inheriting from Entity as we have a composite PK
+public class OrderDetail : Auditable
 {
     public OrderId OrderId { get; private set; }
     public ProductId ProductId { get; private set; }
@@ -17,7 +16,10 @@ public class OrderDetail : AuditableEntity
 
     private OrderDetail() { }
 
+    // NOTE: orderId is not assigned; EF Core sets the key through the Order navigation when the order is saved
+#pragma warning disable IDE0060 // Remove unused parameter
     internal static OrderDetail Create(OrderId orderId, ProductId productId, decimal unitPrice, short quantity, float discount)
+#pragma warning restore IDE0060 // Remove unused parameter
     {
         var orderDetail = new OrderDetail
         {

@@ -1,15 +1,17 @@
-﻿using Ardalis.GuardClauses;
 using Northwind.Domain.Categories;
-using Northwind.Domain.Common.Base;
 using Northwind.Domain.Orders;
 using Northwind.Domain.Supplying;
 
 namespace Northwind.Domain.Products;
 
-public readonly record struct ProductId(int Value);
+// For strongly typed IDs, check out the rule: https://www.ssw.com.au/rules/do-you-use-strongly-typed-ids/
+[ValueObject<int>]
+public readonly partial struct ProductId;
 
-public class Product : BaseEntity<ProductId>
+public class Product : AggregateRoot<ProductId>
 {
+    public const int ProductNameMaxLength = 40;
+
     public string ProductName { get; private set; } = null!;
     public SupplierId? SupplierId { get; private set; }
     public CategoryId? CategoryId { get; private set; }
@@ -20,10 +22,10 @@ public class Product : BaseEntity<ProductId>
     public short? ReorderLevel { get; private set; }
     public bool Discontinued { get; private set; }
 
-    public Category? Category { get; private set; } = null!;
-    public Supplier? Supplier { get; private set; } = null!;
+    public Category? Category { get; private set; }
+    public Supplier? Supplier { get; private set; }
 
-    private List<OrderDetail> _orderDetails = new();
+    private readonly List<OrderDetail> _orderDetails = [];
 
     public IEnumerable<OrderDetail> OrderDetails => _orderDetails.AsReadOnly();
 
@@ -42,7 +44,8 @@ public class Product : BaseEntity<ProductId>
     public void UpdateProduct(string productName, CategoryId? categoryId, SupplierId? supplierId,
         bool discontinued)
     {
-        ProductName = Guard.Against.NullOrWhiteSpace(productName);
+        ThrowIfNullOrWhiteSpace(productName);
+        ProductName = productName;
         CategoryId = categoryId;
         SupplierId = supplierId;
         Discontinued = discontinued;
@@ -55,16 +58,19 @@ public class Product : BaseEntity<ProductId>
 
     public void UpdateUnitsInStock(short s)
     {
-        UnitsInStock = Guard.Against.Negative(s);
+        ThrowIfNegative(s);
+        UnitsInStock = s;
     }
 
     public void UpdateUnitsOnOrder(short s)
     {
-        UnitsOnOrder = Guard.Against.Negative(s);
+        ThrowIfNegative(s);
+        UnitsOnOrder = s;
     }
 
     public void UpdateReorderLevel(short s)
     {
-        ReorderLevel = Guard.Against.Negative(s);
+        ThrowIfNegative(s);
+        ReorderLevel = s;
     }
 }

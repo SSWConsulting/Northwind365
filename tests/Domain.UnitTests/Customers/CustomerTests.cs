@@ -1,17 +1,220 @@
-﻿using Common.Factories;
+using ErrorOr;
+using Northwind.Domain.Common;
 using Northwind.Domain.Customers;
 
 namespace Northwind.Domain.UnitTests.Customers;
 
 public class CustomerTests
 {
+    private const string QueenslandLandline = "0733333333";
+    private const string VictorianLandline = "0399999999";
+
     [Fact]
-    public void Handle_GivenValidRequest_ShouldRaiseCustomerCreatedNotification()
+    public void Create_ShouldRaiseCustomerCreatedEvent()
     {
+        // Arrange
+        var id = CustomerId.From("ALFKI");
+
         // Act
-        var customer = CustomerFactory.Generate();
+        var customer = CreateCustomer(id: id);
 
         // Assert
-        customer.DomainEvents.Should().Contain(new CustomerCreatedEvent(customer.Id));
+        var events = customer.PopDomainEvents();
+        events.Should().ContainSingle().Which.Should().Be(new CustomerCreatedEvent(id));
+    }
+
+    [Fact]
+    public void PopDomainEvents_ShouldClearEvents()
+    {
+        var customer = CreateCustomer();
+        customer.PopDomainEvents();
+
+        customer.PopDomainEvents().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Create_ShouldSetProperties()
+    {
+        var customer = CreateCustomer(id: CustomerId.From("ALFKI"));
+
+        customer.Id.Value.Should().Be("ALFKI");
+        customer.CompanyName.Should().Be("Alfreds Futterkiste");
+        customer.ContactName.Should().Be("Maria Anders");
+        customer.ContactTitle.Should().Be("Sales Representative");
+        customer.Phone.Number.Should().Be(VictorianLandline);
+        customer.Fax.Number.Should().Be(VictorianLandline);
+        customer.Orders.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CanDelete_GivenNoOrders_ReturnsTrue()
+    {
+        CreateCustomer().CanDelete().Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateContact_GivenNameTooLong_Throws()
+    {
+        var customer = CreateCustomer();
+
+        var act = () => customer.UpdateContact(new string('a', 31), "Title");
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void UpdateContact_GivenTitleTooLong_Throws()
+    {
+        var customer = CreateCustomer();
+
+        var act = () => customer.UpdateContact("Name", new string('a', 51));
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void UpdateContact_GivenMaximumLengths_Succeeds()
+    {
+        var customer = CreateCustomer();
+
+        customer.UpdateContact(new string('a', 30), new string('b', 50));
+
+        customer.ContactName.Should().HaveLength(30);
+        customer.ContactTitle.Should().HaveLength(50);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void UpdateCompanyName_GivenBlank_Throws(string name)
+    {
+        var customer = CreateCustomer();
+
+        var act = () => customer.UpdateCompanyName(name);
+
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void UpdateCompanyName_GivenNull_Throws()
+    {
+        var customer = CreateCustomer();
+
+        var act = () => customer.UpdateCompanyName(null!);
+
+        act.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void UpdateCompanyName_GivenName_SetsIt()
+    {
+        var customer = CreateCustomer();
+
+        customer.UpdateCompanyName("Northwind Traders");
+
+        customer.CompanyName.Should().Be("Northwind Traders");
+    }
+
+    [Fact]
+    public void UpdatePhone_GivenQueenslandCustomerAndNonQueenslandPhone_ReturnsError()
+    {
+        var customer = CreateCustomer(postCode: "4000");
+
+        var result = customer.UpdatePhone(new Phone(VictorianLandline));
+
+        result.IsError.Should().BeTrue();
+        result.FirstError.Should().Be(CustomerErrors.PhoneNotInQueensland);
+        result.FirstError.Code.Should().Be("Phone");
+        result.FirstError.Type.Should().Be(ErrorType.Validation);
+        customer.Phone.Number.Should().Be(VictorianLandline, "the phone must be unchanged after a rejected update");
+    }
+
+    [Fact]
+    public void UpdatePhone_GivenQueenslandCustomerAndQueenslandLandline_Succeeds()
+    {
+        var customer = CreateCustomer(postCode: "4000");
+
+        var result = customer.UpdatePhone(new Phone(QueenslandLandline));
+
+        result.IsError.Should().BeFalse();
+        customer.Phone.Number.Should().Be(QueenslandLandline);
+    }
+
+    [Fact]
+    public void UpdatePhone_GivenNonQueenslandPostCode_Succeeds()
+    {
+        var customer = CreateCustomer(postCode: "2000");
+
+        var result = customer.UpdatePhone(new Phone("0299999999"));
+
+        result.IsError.Should().BeFalse();
+        customer.Phone.Number.Should().Be("0299999999");
+    }
+
+    [Fact]
+    public void UpdatePhone_GivenQueenslandPostCodeOutsideAustralia_Succeeds()
+    {
+        var customer = CreateCustomer(postCode: "4000", country: "New Zealand");
+
+        var result = customer.UpdatePhone(new Phone("0299999999"));
+
+        result.IsError.Should().BeFalse();
+    }
+
+    [Fact]
+    public void UpdateFax_GivenQueenslandCustomerAndNonQueenslandFax_ReturnsError()
+    {
+        var customer = CreateCustomer(postCode: "4000");
+
+        var result = customer.UpdateFax(new Phone(VictorianLandline));
+
+        result.IsError.Should().BeTrue();
+        result.FirstError.Should().Be(CustomerErrors.FaxNotInQueensland);
+        result.FirstError.Code.Should().Be("Fax");
+        result.FirstError.Type.Should().Be(ErrorType.Validation);
+        customer.Fax.Number.Should().Be(VictorianLandline, "the fax must be unchanged after a rejected update");
+    }
+
+    [Fact]
+    public void UpdateFax_GivenQueenslandCustomerAndQueenslandLandline_Succeeds()
+    {
+        var customer = CreateCustomer(postCode: "4000");
+
+        var result = customer.UpdateFax(new Phone(QueenslandLandline));
+
+        result.IsError.Should().BeFalse();
+        customer.Fax.Number.Should().Be(QueenslandLandline);
+    }
+
+    [Fact]
+    public void UpdateFax_GivenNonQueenslandPostCode_Succeeds()
+    {
+        var customer = CreateCustomer(postCode: "3000");
+
+        var result = customer.UpdateFax(new Phone("0399999999"));
+
+        result.IsError.Should().BeFalse();
+        customer.Fax.Number.Should().Be("0399999999");
+    }
+
+    [Fact]
+    public void CustomerErrors_ShouldHaveExpectedMessages()
+    {
+        CustomerErrors.PhoneNotInQueensland.Description.Should().Be("Queensland customers must have a Queensland phone number.");
+        CustomerErrors.FaxNotInQueensland.Description.Should().Be("Queensland customers must have a Queensland fax number.");
+    }
+
+    private static Customer CreateCustomer(CustomerId? id = null, string postCode = "3000", string country = "Australia")
+    {
+        var address = Address.Create("Obere Str. 57", "Berlin", "NA", new PostCode(postCode), new Country(country));
+
+        return Customer.Create(
+            id ?? CustomerId.From("ALFKI"),
+            "Alfreds Futterkiste",
+            "Maria Anders",
+            "Sales Representative",
+            address,
+            new Phone(VictorianLandline),
+            new Phone(VictorianLandline));
     }
 }

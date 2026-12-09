@@ -1,14 +1,14 @@
-﻿using Ardalis.GuardClauses;
-
 using Northwind.Domain.Common;
-using Northwind.Domain.Common.Base;
 using Northwind.Domain.Orders;
+using Northwind.Domain.Territories;
 
 namespace Northwind.Domain.Employees;
 
-public readonly record struct EmployeeId(int Value);
+// For strongly typed IDs, check out the rule: https://www.ssw.com.au/rules/do-you-use-strongly-typed-ids/
+[ValueObject<int>]
+public readonly partial struct EmployeeId;
 
-public class Employee : BaseEntity<EmployeeId>
+public class Employee : AggregateRoot<EmployeeId>
 {
     public string? UserId { get; private set; }
     public string LastName { get; private set; } = null!;
@@ -27,13 +27,13 @@ public class Employee : BaseEntity<EmployeeId>
 
     public Employee Manager { get; private set; } = null!;
 
-    private readonly List<Territory> _territories = new();
+    private readonly List<Territory> _territories = [];
     public IEnumerable<Territory> Territories => _territories.AsReadOnly();
 
-    private readonly List<Employee> _directReports = new();
+    private readonly List<Employee> _directReports = [];
     public IEnumerable<Employee> DirectReports => _directReports.AsReadOnly();
 
-    private readonly List<Order> _orders = new();
+    private readonly List<Order> _orders = [];
     public IEnumerable<Order> Orders => _orders.AsReadOnly();
 
     private Employee()
@@ -67,6 +67,7 @@ public class Employee : BaseEntity<EmployeeId>
 
     public void UpdateUserId(string? userId)
     {
-        UserId = Guard.Against.NullOrWhiteSpace(userId);
+        ThrowIfNullOrWhiteSpace(userId);
+        UserId = userId;
     }
 }

@@ -1,18 +1,24 @@
-﻿using Northwind.Domain.Common.Interfaces;
-using System.ComponentModel.DataAnnotations.Schema;
+﻿namespace Northwind.Domain.Common.Base;
 
-namespace Northwind.Domain.Common.Base;
-
-public abstract class AggregateRoot<TId> : BaseEntity<TId>, IDomainEvents
+/// <summary>
+/// Cluster of objects treated as a single unit.
+/// Can contain entities, value objects, and other aggregates.
+/// Enforce business rules (i.e. invariants)
+/// Can be created externally.
+/// Can raise domain events.
+/// Represent a transactional boundary (i.e. all changes are saved or none are saved)
+/// </summary>
+public abstract class AggregateRoot<TId> : Entity<TId>, IAggregateRoot
 {
-    private readonly List<DomainEvent> _domainEvents = new();
+    private readonly List<IDomainEvent> _domainEvents = [];
 
-    [NotMapped]
-    public IReadOnlyList<DomainEvent> DomainEvents => _domainEvents.AsReadOnly();
+    public void AddDomainEvent(IDomainEvent domainEvent) => _domainEvents.Add(domainEvent);
 
-    public void AddDomainEvent(DomainEvent domainEvent) => _domainEvents.Add(domainEvent);
+    public IReadOnlyList<IDomainEvent> PopDomainEvents()
+    {
+        var copy = _domainEvents.ToList().AsReadOnly();
+        _domainEvents.Clear();
 
-    public void RemoveDomainEvent(DomainEvent domainEvent) => _domainEvents.Remove(domainEvent);
-
-    public void ClearDomainEvents() => _domainEvents.Clear();
+        return copy;
+    }
 }

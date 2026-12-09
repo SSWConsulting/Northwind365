@@ -1,17 +1,17 @@
 using CsvHelper;
-using Northwind.Application.Customers.Queries.GetCustomersCsv;
-using Northwind.Application.Products.Queries.GetProductsFile;
+using Northwind.Application.UseCases.Customers.Queries.GetCustomersCsv;
+using Northwind.Application.UseCases.Products.Queries.GetProductsFile;
 
 namespace Northwind.Infrastructure.Files;
 
 public static class CsvMapProviders
 {
-    private static readonly IReadOnlyDictionary<Type, Action<CsvContext>> TypeConfiguration = new Dictionary<Type, Action<CsvContext>>
+    private static readonly Dictionary<Type, Action<CsvContext>> TypeConfiguration = new()
     {
         { typeof(ProductRecordDto), context => context.RegisterClassMap<ProductFileRecordMap>() },
         { typeof(CustomerCsvLookupDto), context => context.RegisterClassMap<CustomerFileRecordMap>() },
     };
-    
+
     public static void ConfigureMappingProvider<T>(
         this CsvContext csvContext)
     {

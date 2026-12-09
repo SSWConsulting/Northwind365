@@ -1,24 +1,48 @@
 ﻿using MediatR;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Northwind.Domain.Common.Interfaces;
+using Northwind.Infrastructure.Middleware;
 
 namespace Northwind.Infrastructure.Persistence.Interceptors;
 
-public class DispatchDomainEventsInterceptor(IMediator mediator) : SaveChangesInterceptor
+public class DispatchDomainEventsInterceptor : SaveChangesInterceptor
 {
-    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
-    {
-        DispatchDomainEvents(eventData.Context).ConfigureAwait(false).GetAwaiter().GetResult();
+    private readonly IPublisher _publisher;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-        return base.SavingChanges(eventData, result);
+    public DispatchDomainEventsInterceptor(IPublisher publisher, IHttpContextAccessor httpContextAccessor)
+    {
+        _publisher = publisher;
+        _httpContextAccessor = httpContextAccessor;
     }
 
-    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    // NOTE: There are two options for dispatching domain events:
+    // Option 1. Before changes are saved to the database (SavingChanges)
+    // Option 2. After changes are saved to the database (SavedChanges)
+    //
+    // We are using Option 2, for several reasons:
+    // - Event handlers can query the DB and expect the data to be up-to-date
+    // - Event handlers that fire integration events that affect other systems, will only do
+    //   so if the changes are successfully saved to the database
+    //
+    // The downside of this is that we may have multiple calls to save changes in a single DB request.
+    // This means we no longer have a single write to the DB, so may need to wrap the entire operation
+    // in a transaction to ensure consistency.
+    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    {
+        DispatchDomainEvents(eventData.Context).ConfigureAwait(false).GetAwaiter().GetResult();
+        return base.SavedChanges(eventData, result);
+    }
+
+    public async override ValueTask<int> SavedChangesAsync(
+        SaveChangesCompletedEventData eventData,
+        int result,
+        CancellationToken cancellationToken = default)
     {
         await DispatchDomainEvents(eventData.Context);
-
-        return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        return await base.SavedChangesAsync(eventData, result, cancellationToken);
     }
 
     private async Task DispatchDomainEvents(DbContext? context)
@@ -26,19 +50,43 @@ public class DispatchDomainEventsInterceptor(IMediator mediator) : SaveChangesIn
         if (context is null)
             return;
 
-        var entities = context.ChangeTracker
-            .Entries<IDomainEvents>()
-            .Where(e => e.Entity.DomainEvents.Any())
-            .Select(e => e.Entity)
+        var domainEvents = context.ChangeTracker.Entries<IAggregateRoot>()
+            .Select(entry => entry.Entity.PopDomainEvents())
+            .SelectMany(x => x)
             .ToList();
 
-        var domainEvents = entities
-            .SelectMany(e => e.DomainEvents)
-            .ToList();
+        if (domainEvents.Count is 0)
+            return;
 
-        entities.ForEach(e => e.ClearDomainEvents());
+        if (IsUserWaitingOnline())
+        {
+            AddDomainEventsToOfflineProcessingQueue(domainEvents);
+        }
+        else
+        {
+            await PublishDomainEvents(domainEvents);
+        }
+    }
 
+    private bool IsUserWaitingOnline() => _httpContextAccessor.HttpContext is not null;
+
+    private async Task PublishDomainEvents(IEnumerable<IDomainEvent> domainEvents)
+    {
         foreach (var domainEvent in domainEvents)
-            await mediator.Publish(domainEvent);
+            await _publisher.Publish(domainEvent);
+    }
+
+    private void AddDomainEventsToOfflineProcessingQueue(IEnumerable<IDomainEvent> domainEvents)
+    {
+        var domainEventsQueue = _httpContextAccessor.HttpContext!.Items.TryGetValue(EventualConsistencyMiddleware.DomainEventsKey, out var value) &&
+                                value is Queue<IDomainEvent> existingDomainEvents
+            ? existingDomainEvents
+            : new Queue<IDomainEvent>();
+
+        // Queue is processed by EventualConsistencyMiddleware
+        foreach (var domainEvent in domainEvents)
+            domainEventsQueue.Enqueue(domainEvent);
+
+        _httpContextAccessor.HttpContext.Items[EventualConsistencyMiddleware.DomainEventsKey] = domainEventsQueue;
     }
 }

@@ -1,5 +1,5 @@
-﻿namespace Northwind.WebUI;
+namespace Northwind.WebUI;
 
-public interface IWebUiMarker
-{
-}
+// This marker interface is required for functional testing using WebApplicationFactory.
+// See https://www.ssw.com.au/rules/use-iapimarker-with-webapplicationfactory/
+public interface IWebUiMarker;

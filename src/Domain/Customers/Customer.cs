@@ -1,21 +1,27 @@
-﻿using Ardalis.GuardClauses;
 using Northwind.Domain.Common;
-using Northwind.Domain.Common.Base;
-using Northwind.Domain.Common.Exceptions;
 using Northwind.Domain.Orders;
 
 namespace Northwind.Domain.Customers;
 
-public readonly record struct CustomerId(string Value);
+// For strongly typed IDs, check out the rule: https://www.ssw.com.au/rules/do-you-use-strongly-typed-ids/
+[ValueObject<string>]
+public readonly partial struct CustomerId;
 
 public class Customer : AggregateRoot<CustomerId>
 {
+    public const int IdMaxLength = 10;
+    public const int CompanyNameMaxLength = 40;
+    public const int ContactNameMaxLength = 30;
+    public const int ContactTitleMaxLength = 50;
+
+    private readonly List<Order> _orders = [];
+
     private Customer() { }
 
     public static Customer Create(CustomerId customerId, string companyName, string contactName, string contactTitle,
         Address address, Phone phone, Phone fax)
     {
-        var customer = new Customer()
+        var customer = new Customer
         {
             Id = customerId, CompanyName = companyName, Phone = phone, Fax = fax,
         };
@@ -37,8 +43,6 @@ public class Customer : AggregateRoot<CustomerId>
     public Phone Phone { get; private set; } = null!;
     public Phone Fax { get; private set; } = null!;
 
-    private readonly List<Order> _orders = new();
-
     public IEnumerable<Order> Orders => _orders.AsReadOnly();
 
     public void UpdateAddress(Address address)
@@ -48,43 +52,47 @@ public class Customer : AggregateRoot<CustomerId>
 
     public void UpdateContact(string contactName, string contactTitle)
     {
-        ContactName = Guard.Against.StringLength(contactName, 30);
-        ContactTitle = Guard.Against.StringLength(contactTitle, 50);
+        // Null is tolerated, as it was before the move to BCL guards
+        if (contactName is not null)
+            ThrowIfGreaterThan(contactName.Length, ContactNameMaxLength, nameof(contactName));
+
+        if (contactTitle is not null)
+            ThrowIfGreaterThan(contactTitle.Length, ContactTitleMaxLength, nameof(contactTitle));
+
+        ContactName = contactName!;
+        ContactTitle = contactTitle!;
     }
 
-    public void UpdatePhone(Phone phone)
+    public ErrorOr<Success> UpdatePhone(Phone phone)
     {
-        if (Address.Country.IsAustralia && Address.PostalCode.IsQueenslandPostCode)
-        {
-            if (!phone.IsQueenslandLandLine)
-            {
-                throw new DomainException("Queensland customers must have a Queensland phone number.");
-            }
-        }
+        if (IsInQueensland && !phone.IsQueenslandLandLine)
+            return CustomerErrors.PhoneNotInQueensland;
 
         Phone = phone;
+
+        return Result.Success;
     }
 
-    public void UpdateFax(Phone fax)
+    public ErrorOr<Success> UpdateFax(Phone fax)
     {
-        if (Address.Country.IsAustralia && Address.PostalCode.IsQueenslandPostCode)
-        {
-            if (!fax.IsQueenslandLandLine)
-            {
-                throw new DomainException("Queensland customers must have a Queensland fax number.");
-            }
-        }
+        if (IsInQueensland && !fax.IsQueenslandLandLine)
+            return CustomerErrors.FaxNotInQueensland;
 
         Fax = fax;
+
+        return Result.Success;
     }
 
     public void UpdateCompanyName(string companyName)
     {
-        CompanyName = Guard.Against.NullOrWhiteSpace(companyName);
+        ThrowIfNullOrWhiteSpace(companyName);
+        CompanyName = companyName;
     }
 
     public bool CanDelete()
     {
-        return !_orders.Any();
+        return _orders.Count == 0;
     }
+
+    private bool IsInQueensland => Address.Country.IsAustralia && Address.PostalCode.IsQueenslandPostCode;
 }

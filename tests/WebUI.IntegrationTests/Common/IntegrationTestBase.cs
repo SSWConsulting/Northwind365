@@ -1,57 +1,72 @@
-﻿using Common.Fixtures;
-using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Northwind.Infrastructure.Persistence;
-using Xunit;
-using Xunit.Abstractions;
 
-namespace Northwind.WebUI.IntegrationTests;
+namespace Northwind.WebUI.IntegrationTests.Common;
 
-[Collection(TestingDatabaseFixture.DatabaseCollectionDefinition)]
+/// <summary>
+/// Integration tests inherit from this to access helper classes
+/// </summary>
+[Collection<TestingDatabaseFixtureCollection>]
 public abstract class IntegrationTestBase : IAsyncLifetime
 {
+    protected const string TestUserEmail = "daniel@northwind.com";
+
     private readonly IServiceScope _scope;
+    private readonly TestingDatabaseFixture _fixture;
+    private readonly NorthwindDbContext _dbContext;
 
-    protected TestingDatabaseFixture Fixture { get; }
-    protected IMediator Mediator { get; }
-    protected NorthwindDbContext Context { get; }
-
-    public IntegrationTestBase(TestingDatabaseFixture fixture, ITestOutputHelper output)
+    protected IntegrationTestBase(TestingDatabaseFixture fixture)
     {
-        Fixture = fixture;
-        Fixture.Factory.Output = output;
-
-        _scope = Fixture.ScopeFactory.CreateScope();
-        Mediator = _scope.ServiceProvider.GetRequiredService<IMediator>();
-        Context = _scope.ServiceProvider.GetRequiredService<NorthwindDbContext>();
+        _fixture = fixture;
+        _scope = _fixture.CreateScope();
+        _dbContext = _scope.ServiceProvider.GetRequiredService<NorthwindDbContext>();
     }
 
-    public async Task InitializeAsync()
+    /// <summary>
+    /// Setup for each test
+    /// </summary>
+    public async ValueTask InitializeAsync()
     {
-        await Fixture.ResetState();
+        await _fixture.TestSetup();
     }
 
-    public async Task AddEntityAsync<T>(T entity, CancellationToken cancellationToken = default) where T : class
+    protected IQueryable<T> GetQueryable<T>() where T : class => _dbContext.Set<T>().AsNoTracking();
+
+    protected T GetService<T>() where T : notnull => _scope.ServiceProvider.GetRequiredService<T>();
+
+    protected async Task AddAsync<TEntity>(TEntity entity)
+        where TEntity : class
     {
-        Context.Set<T>().Add(entity);
-        await Context.SaveChangesAsync(cancellationToken);
+        _dbContext.Add(entity);
+        await _dbContext.SaveChangesAsync(CancellationToken);
     }
 
-    public Task DisposeAsync()
+    protected async Task AddRangeAsync<TEntity>(IEnumerable<TEntity> entities)
+        where TEntity : class
+    {
+        _dbContext.AddRange(entities);
+        await _dbContext.SaveChangesAsync(CancellationToken);
+    }
+
+    protected async Task SaveAsync()
+    {
+        await _dbContext.SaveChangesAsync(CancellationToken);
+    }
+
+    protected HttpClient GetAnonymousClient() => _fixture.CreateAnonymousClient();
+
+    /// <summary>
+    /// Registers and logs in a user, then returns a client that sends the bearer token.
+    /// </summary>
+    protected Task<HttpClient> GetAuthenticatedClientAsync() =>
+        _fixture.CreateAuthenticatedClientAsync(TestUserEmail, CancellationToken);
+
+    protected CancellationToken CancellationToken => TestContext.Current.CancellationToken;
+
+    public ValueTask DisposeAsync()
     {
         _scope.Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
-
-    public async Task<HttpClient> GetAuthenticatedClientAsync()
-    {
-        return await Fixture.Factory.GetAuthenticatedClientAsync();
-    }
-}
-
-[CollectionDefinition(TestingDatabaseFixture.DatabaseCollectionDefinition)]
-public class TestingDatabaseFixtureCollection : ICollectionFixture<TestingDatabaseFixture>
-{
-    // This class has no code, and is never created. Its purpose is simply
-    // to be the place to apply [CollectionDefinition] and all the
-    // ICollectionFixture<> interfaces.
 }

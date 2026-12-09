@@ -1,0 +1,153 @@
+using Northwind.Domain.Categories;
+using Northwind.Domain.Products;
+using Northwind.Domain.Supplying;
+
+namespace Northwind.Domain.UnitTests.Products;
+
+public class ProductTests
+{
+    [Fact]
+    public void Create_ShouldSetProperties()
+    {
+        var product = Product.Create("Chai", CategoryId.From(1), SupplierId.From(2), 18.5m, true);
+
+        product.ProductName.Should().Be("Chai");
+        product.CategoryId.Should().Be(CategoryId.From(1));
+        product.SupplierId.Should().Be(SupplierId.From(2));
+        product.UnitPrice.Should().Be(18.5m);
+        product.Discontinued.Should().BeTrue();
+        product.OrderDetails.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Create_GivenNoCategoryOrSupplier_LeavesThemNull()
+    {
+        var product = Product.Create("Chai", null, null, null, false);
+
+        product.CategoryId.Should().BeNull();
+        product.SupplierId.Should().BeNull();
+        product.UnitPrice.Should().BeNull();
+        product.Discontinued.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Create_GivenBlankName_Throws(string name)
+    {
+        var act = () => Product.Create(name, null, null, 1m, false);
+
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void Create_GivenNullName_Throws()
+    {
+        var act = () => Product.Create(null!, null, null, 1m, false);
+
+        act.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void UpdateProduct_ShouldReplaceValues()
+    {
+        var product = Product.Create("Chai", CategoryId.From(1), SupplierId.From(2), 18m, false);
+
+        product.UpdateProduct("Chang", CategoryId.From(3), null, true);
+
+        product.ProductName.Should().Be("Chang");
+        product.CategoryId.Should().Be(CategoryId.From(3));
+        product.SupplierId.Should().BeNull();
+        product.Discontinued.Should().BeTrue();
+        product.UnitPrice.Should().Be(18m, "UpdateProduct does not change the price");
+    }
+
+    [Fact]
+    public void UpdateProduct_GivenBlankName_Throws()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+
+        var act = () => product.UpdateProduct(" ", null, null, false);
+
+        act.Should().Throw<ArgumentException>();
+        product.ProductName.Should().Be("Chai");
+    }
+
+    [Fact]
+    public void UpdateUnitsInStock_GivenPositive_SetsIt()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+
+        product.UpdateUnitsInStock(10);
+
+        product.UnitsInStock.Should().Be(10);
+    }
+
+    [Fact]
+    public void UpdateUnitsInStock_GivenNegative_Throws()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+
+        var act = () => product.UpdateUnitsInStock(-1);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+        product.UnitsInStock.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateUnitsOnOrder_GivenNegative_Throws()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+
+        var act = () => product.UpdateUnitsOnOrder(-1);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void UpdateUnitsOnOrder_GivenZero_SetsIt()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+
+        product.UpdateUnitsOnOrder(0);
+
+        product.UnitsOnOrder.Should().Be(0);
+    }
+
+    [Fact]
+    public void UpdateReorderLevel_GivenNegative_Throws()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+
+        var act = () => product.UpdateReorderLevel(-5);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void UpdateReorderLevel_GivenPositive_SetsIt()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+
+        product.UpdateReorderLevel(25);
+
+        product.ReorderLevel.Should().Be(25);
+    }
+
+    [Fact]
+    public void UpdateQuantityPerUnit_SetsIt()
+    {
+        var product = Product.Create("Chai", null, null, 1m, false);
+
+        product.UpdateQuantityPerUnit("10 boxes x 20 bags");
+
+        product.QuantityPerUnit.Should().Be("10 boxes x 20 bags");
+    }
+
+    [Fact]
+    public void ProductErrors_ShouldHaveExpectedCodes()
+    {
+        ProductErrors.NotFound.Code.Should().Be("Product.NotFound");
+        ProductErrors.HasOrders.Code.Should().Be("Product.HasOrders");
+    }
+}
