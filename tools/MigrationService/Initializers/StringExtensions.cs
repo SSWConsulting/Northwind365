@@ -15,4 +15,10 @@ internal static class StringExtensions
 
         return string.Concat(value.AsSpan(0, length - Ellipsis.Length), Ellipsis);
     }
+
+    /// <summary>
+    /// The first <paramref name="length"/> characters, with no '…'. For a value that becomes part of something
+    /// else, such as the first name in a seeded login, where '…' is not an allowed character.
+    /// </summary>
+    public static string Left(this string value, int length) => value.Length <= length ? value : value[..length];
 }

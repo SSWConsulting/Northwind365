@@ -63,9 +63,8 @@ public class Product : AggregateRoot<ProductId>
         Discontinued = discontinued;
     }
 
-    public void UpdateQuantityPerUnit(string description)
+    public void UpdateQuantityPerUnit(string? description)
     {
-        // Null is tolerated, as the column is nullable
         if (description is not null)
             ThrowIfGreaterThan(description.Length, QuantityPerUnitMaxLength, nameof(description));
 

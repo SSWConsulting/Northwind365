@@ -123,7 +123,7 @@ public class Category : AggregateRoot<CategoryId>
         if (categoryName is not null)
             ThrowIfGreaterThan(categoryName.Length, CategoryNameMaxLength, nameof(categoryName));
 
-        return new Category { CategoryName = categoryName, Description = description, Picture = picture };
+        return new Category { CategoryName = categoryName!, Description = description, Picture = picture };
     }
 
     public string CategoryName { get; private set; } = null!;

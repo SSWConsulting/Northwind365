@@ -24,10 +24,9 @@ public class Territory : AggregateRoot<TerritoryId>
 
     public static Territory Create(TerritoryId territoryId, RegionId regionId, string description)
     {
-        // Null is tolerated, as it was before the length guards
-        if (territoryId.Value is not null)
-            ThrowIfGreaterThan(territoryId.Value.Length, IdMaxLength, nameof(territoryId));
+        ThrowIfGreaterThan(territoryId.Value.Length, IdMaxLength, nameof(territoryId));
 
+        // Null is tolerated, as it was before the length guard
         if (description is not null)
             ThrowIfGreaterThan(description.Length, TerritoryDescriptionMaxLength, nameof(description));
 

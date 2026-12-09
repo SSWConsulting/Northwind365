@@ -176,7 +176,7 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
                 f.Date.Past(50),
                 _addressFaker.Generate(),
                 f.Random.ReplaceNumbers("####"),
-                f.Name.FirstName().Truncate(Employee.FirstNameMaxLength),
+                f.Name.FirstName().Left(Employee.FirstNameMaxLength),
                 f.Phone.PhoneNumber(),
                 f.Date.Past(10),
                 f.Name.LastName(),

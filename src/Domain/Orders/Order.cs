@@ -37,10 +37,9 @@ public class Order : AggregateRoot<OrderId>
     public static Order Create(CustomerId customerId, EmployeeId? employeeId, DateTime orderDate, DateTime requiredDate,
         DateTime shippedDate, ShipperId shipper, decimal freight, string shipName, Address address)
     {
-        // Null is tolerated, as it was before the length guards
-        if (customerId.Value is not null)
-            ThrowIfGreaterThan(customerId.Value.Length, Customer.IdMaxLength, nameof(customerId));
+        ThrowIfGreaterThan(customerId.Value.Length, Customer.IdMaxLength, nameof(customerId));
 
+        // Null is tolerated, as it was before the length guard
         if (shipName is not null)
             ThrowIfGreaterThan(shipName.Length, ShipNameMaxLength, nameof(shipName));
 
