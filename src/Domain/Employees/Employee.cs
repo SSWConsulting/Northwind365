@@ -1,5 +1,6 @@
 using Northwind.Domain.Common;
 using Northwind.Domain.Orders;
+using Northwind.Domain.Territories;
 
 namespace Northwind.Domain.Employees;
 

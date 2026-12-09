@@ -1,3 +1,5 @@
+using Northwind.Domain.Territories;
+
 namespace Northwind.Domain.Employees;
 
 // NOTE: No base entity needed as this is a pure joining table

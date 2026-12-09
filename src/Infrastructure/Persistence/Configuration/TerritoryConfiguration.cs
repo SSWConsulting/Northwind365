@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Northwind.Domain.Employees;
+using Northwind.Domain.Territories;
 
 namespace Northwind.Infrastructure.Persistence.Configuration;
 

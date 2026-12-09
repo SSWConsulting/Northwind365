@@ -1,4 +1,6 @@
-namespace Northwind.Domain.Employees;
+using Northwind.Domain.Territories;
+
+namespace Northwind.Domain.Regions;
 
 // For strongly typed IDs, check out the rule: https://www.ssw.com.au/rules/do-you-use-strongly-typed-ids/
 [ValueObject<int>]

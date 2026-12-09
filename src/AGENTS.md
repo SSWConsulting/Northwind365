@@ -106,7 +106,7 @@ DTOs and view models are classes with `required ... { get; init; }` properties, 
 
 ## Domain Entities with Strongly-Typed IDs (Vogen)
 
-Location: `src/Domain/{Feature}/` (Categories, Customers, Employees, Orders, Products, Shipping, Supplying).
+Location: `src/Domain/{Feature}/` (Categories, Customers, Employees, Orders, Products, Regions, Shipping, Supplying, Territories). Each aggregate gets its own folder; a child entity such as `EmployeeTerritory` stays with the aggregate that owns it.
 
 ```csharp
 [ValueObject<int>]

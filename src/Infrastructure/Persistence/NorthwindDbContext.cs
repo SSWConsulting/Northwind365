@@ -6,8 +6,10 @@ using Northwind.Domain.Customers;
 using Northwind.Domain.Employees;
 using Northwind.Domain.Orders;
 using Northwind.Domain.Products;
+using Northwind.Domain.Regions;
 using Northwind.Domain.Shipping;
 using Northwind.Domain.Supplying;
+using Northwind.Domain.Territories;
 using Northwind.Infrastructure.Persistence.Configuration;
 
 namespace Northwind.Infrastructure.Persistence;

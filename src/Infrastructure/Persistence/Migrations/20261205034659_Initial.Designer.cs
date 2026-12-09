@@ -316,7 +316,7 @@ partial class _20261205034659_Initial
                 b.ToTable("EmployeeTerritories");
             });
 
-        modelBuilder.Entity("Northwind.Domain.Employees.Region", b =>
+        modelBuilder.Entity("Northwind.Domain.Regions.Region", b =>
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
@@ -352,7 +352,7 @@ partial class _20261205034659_Initial
                 b.ToTable("Region");
             });
 
-        modelBuilder.Entity("Northwind.Domain.Employees.Territory", b =>
+        modelBuilder.Entity("Northwind.Domain.Territories.Territory", b =>
             {
                 b.Property<string>("Id")
                     .HasMaxLength(20)
@@ -770,7 +770,7 @@ partial class _20261205034659_Initial
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("Northwind.Domain.Employees.Territory", "Territory")
+                b.HasOne("Northwind.Domain.Territories.Territory", "Territory")
                     .WithMany()
                     .HasForeignKey("TerritoryId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -781,9 +781,9 @@ partial class _20261205034659_Initial
                 b.Navigation("Territory");
             });
 
-        modelBuilder.Entity("Northwind.Domain.Employees.Territory", b =>
+        modelBuilder.Entity("Northwind.Domain.Territories.Territory", b =>
             {
-                b.HasOne("Northwind.Domain.Employees.Region", "Region")
+                b.HasOne("Northwind.Domain.Regions.Region", "Region")
                     .WithMany("Territories")
                     .HasForeignKey("RegionId")
                     .IsRequired()
@@ -867,7 +867,7 @@ partial class _20261205034659_Initial
                 b.Navigation("Orders");
             });
 
-        modelBuilder.Entity("Northwind.Domain.Employees.Region", b =>
+        modelBuilder.Entity("Northwind.Domain.Regions.Region", b =>
             {
                 b.Navigation("Territories");
             });
