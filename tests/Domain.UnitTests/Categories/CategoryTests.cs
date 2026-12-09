@@ -26,6 +26,22 @@ public class CategoryTests
     }
 
     [Fact]
+    public void Create_GivenMaximumNameLength_Succeeds()
+    {
+        var category = Category.Create(new string('c', Category.CategoryNameMaxLength), "Description", []);
+
+        category.CategoryName.Should().HaveLength(15);
+    }
+
+    [Fact]
+    public void Create_GivenNameTooLong_Throws()
+    {
+        var act = () => Category.Create(new string('c', Category.CategoryNameMaxLength + 1), "Description", []);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
     public void CategoryId_ShouldRoundTripItsValue()
     {
         CategoryId.From(7).Value.Should().Be(7);

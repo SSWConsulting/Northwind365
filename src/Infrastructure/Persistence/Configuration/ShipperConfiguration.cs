@@ -14,9 +14,9 @@ public class ShipperConfiguration : AuditableConfiguration<Shipper>
 
         builder.Property(e => e.CompanyName)
             .IsRequired()
-            .HasMaxLength(40);
+            .HasMaxLength(Shipper.CompanyNameMaxLength);
 
         builder.Property(e => e.Phone)
-            .HasMaxLength(24);
+            .HasMaxLength(Shipper.PhoneMaxLength);
     }
 }

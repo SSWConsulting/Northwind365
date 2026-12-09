@@ -16,7 +16,11 @@ public class Category : AggregateRoot<CategoryId>
 
     public static Category Create(string categoryName, string description, byte[] picture)
     {
-        return new Category { CategoryName = categoryName, Description = description, Picture = picture };
+        // Null is tolerated, as it was before the length guard
+        if (categoryName is not null)
+            ThrowIfGreaterThan(categoryName.Length, CategoryNameMaxLength, nameof(categoryName));
+
+        return new Category { CategoryName = categoryName!, Description = description, Picture = picture };
     }
 
     public string CategoryName { get; private set; } = null!;

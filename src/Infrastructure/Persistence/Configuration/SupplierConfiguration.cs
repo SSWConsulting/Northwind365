@@ -16,22 +16,22 @@ public class SupplierConfiguration : AuditableConfiguration<Supplier>
 
         builder.Property(e => e.CompanyName)
             .IsRequired()
-            .HasMaxLength(40);
+            .HasMaxLength(Supplier.CompanyNameMaxLength);
 
         builder.Property(e => e.ContactName)
-            .HasMaxLength(30);
+            .HasMaxLength(Supplier.ContactNameMaxLength);
 
         builder.Property(e => e.ContactTitle)
-            .HasMaxLength(50);
+            .HasMaxLength(Supplier.ContactTitleMaxLength);
 
         builder.Property(e => e.Fax)
-            .HasMaxLength(24);
+            .HasMaxLength(Supplier.FaxMaxLength);
 
         builder.Property(e => e.HomePage)
             .HasColumnType("ntext");
 
         builder.Property(e => e.Phone)
-            .HasMaxLength(24);
+            .HasMaxLength(Supplier.PhoneMaxLength);
 
         // builder.HasMany(e => e.Products)
         //     .WithOne(p => p.Supplier)

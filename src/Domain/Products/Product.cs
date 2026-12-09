@@ -11,6 +11,7 @@ public readonly partial struct ProductId;
 public class Product : AggregateRoot<ProductId>
 {
     public const int ProductNameMaxLength = 40;
+    public const int QuantityPerUnitMaxLength = 30;
 
     // The largest value a SQL Server money column holds
     public const decimal UnitPriceMax = 922_337_203_685_477.5807m;
@@ -64,6 +65,10 @@ public class Product : AggregateRoot<ProductId>
 
     public void UpdateQuantityPerUnit(string description)
     {
+        // Null is tolerated, as the column is nullable
+        if (description is not null)
+            ThrowIfGreaterThan(description.Length, QuantityPerUnitMaxLength, nameof(description));
+
         QuantityPerUnit = description;
     }
 

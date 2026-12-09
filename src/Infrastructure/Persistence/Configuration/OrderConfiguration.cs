@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Northwind.Domain.Customers;
 using Northwind.Domain.Orders;
 
 namespace Northwind.Infrastructure.Persistence.Configuration;
@@ -14,7 +15,7 @@ public class OrderConfiguration : AuditableConfiguration<Order>
 
         builder.Property(e => e.CustomerId)
             .HasColumnName("CustomerID")
-            .HasMaxLength(10);
+            .HasMaxLength(Customer.IdMaxLength);
 
         builder.Property(e => e.EmployeeId)
             .HasColumnName("EmployeeID");
@@ -27,7 +28,7 @@ public class OrderConfiguration : AuditableConfiguration<Order>
 
         builder.Property(e => e.RequiredDate).HasColumnType("datetime");
 
-        builder.Property(e => e.ShipName).HasMaxLength(40);
+        builder.Property(e => e.ShipName).HasMaxLength(Order.ShipNameMaxLength);
 
         builder.ComplexProperty(e => e.ShipAddress, AddressConfiguration.BuildAction);
 

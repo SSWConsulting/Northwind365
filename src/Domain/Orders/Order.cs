@@ -12,6 +12,8 @@ public readonly partial struct OrderId;
 
 public class Order : AggregateRoot<OrderId>
 {
+    public const int ShipNameMaxLength = 40;
+
     public CustomerId CustomerId { get; private set; }
     public EmployeeId? EmployeeId { get; private set; }
     public DateTime? OrderDate { get; private set; }
@@ -35,6 +37,13 @@ public class Order : AggregateRoot<OrderId>
     public static Order Create(CustomerId customerId, EmployeeId? employeeId, DateTime orderDate, DateTime requiredDate,
         DateTime shippedDate, ShipperId shipper, decimal freight, string shipName, Address address)
     {
+        // Null is tolerated, as it was before the length guards
+        if (customerId.Value is not null)
+            ThrowIfGreaterThan(customerId.Value.Length, Customer.IdMaxLength, nameof(customerId));
+
+        if (shipName is not null)
+            ThrowIfGreaterThan(shipName.Length, ShipNameMaxLength, nameof(shipName));
+
         var order = new Order
         {
             CustomerId = customerId,
@@ -44,7 +53,7 @@ public class Order : AggregateRoot<OrderId>
             ShippedDate = shippedDate,
             ShipVia = shipper,
             Freight = freight,
-            ShipName = shipName,
+            ShipName = shipName!,
             ShipAddress = address
         };
 

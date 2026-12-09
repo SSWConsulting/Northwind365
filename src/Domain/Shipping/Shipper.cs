@@ -8,6 +8,9 @@ public readonly partial struct ShipperId;
 
 public class Shipper : AggregateRoot<ShipperId>
 {
+    public const int CompanyNameMaxLength = 40;
+    public const int PhoneMaxLength = 24;
+
     public string CompanyName { get; private set; } = null!;
     public string Phone { get; private set; } = null!;
 
@@ -19,7 +22,14 @@ public class Shipper : AggregateRoot<ShipperId>
 
     public static Shipper Create(string companyName, string phoneNumber)
     {
-        var shipper = new Shipper { CompanyName = companyName, Phone = phoneNumber };
+        // Null is tolerated, as it was before the length guards
+        if (companyName is not null)
+            ThrowIfGreaterThan(companyName.Length, CompanyNameMaxLength, nameof(companyName));
+
+        if (phoneNumber is not null)
+            ThrowIfGreaterThan(phoneNumber.Length, PhoneMaxLength, nameof(phoneNumber));
+
+        var shipper = new Shipper { CompanyName = companyName!, Phone = phoneNumber! };
         return shipper;
     }
 }

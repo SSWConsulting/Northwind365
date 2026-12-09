@@ -17,10 +17,10 @@ public class ProductConfiguration : AuditableConfiguration<Product>
 
         builder.Property(e => e.ProductName)
             .IsRequired()
-            .HasMaxLength(40);
+            .HasMaxLength(Product.ProductNameMaxLength);
 
         builder.Property(e => e.QuantityPerUnit)
-            .HasMaxLength(30);
+            .HasMaxLength(Product.QuantityPerUnitMaxLength);
 
         builder.Property(e => e.ReorderLevel)
             .HasDefaultValueSql("((0))");

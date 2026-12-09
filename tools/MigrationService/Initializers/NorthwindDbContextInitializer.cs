@@ -176,7 +176,7 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
                 f.Date.Past(50),
                 _addressFaker.Generate(),
                 f.Random.ReplaceNumbers("####"),
-                f.Name.FirstName(),
+                f.Name.FirstName().Truncate(Employee.FirstNameMaxLength),
                 f.Phone.PhoneNumber(),
                 f.Date.Past(10),
                 f.Name.LastName(),
@@ -200,7 +200,7 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
 
         var faker = new Faker<Shipper>().CustomInstantiator(f => Shipper.Create
         (
-            f.Company.CompanyName(),
+            f.Company.CompanyName().Truncate(Shipper.CompanyNameMaxLength),
             f.Phone.PhoneNumber()
         ));
 
@@ -216,7 +216,7 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
 
         var faker = new Faker<Supplier>().CustomInstantiator(f => Supplier.Create
         (
-            f.Company.CompanyName(),
+            f.Company.CompanyName().Truncate(Supplier.CompanyNameMaxLength),
             f.Name.FullName(),
             f.Name.JobTitle(),
             _addressFaker.Generate(),
@@ -249,7 +249,7 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
                 f.Random.Bool()
             );
 
-            product.UpdateQuantityPerUnit(f.Lorem.Sentence(2));
+            product.UpdateQuantityPerUnit(f.Lorem.Sentence(2).Truncate(Product.QuantityPerUnitMaxLength));
             product.UpdateUnitsInStock(f.Random.Short(1, 100));
             product.UpdateUnitsOnOrder(f.Random.Short(1, 100));
             product.UpdateReorderLevel(f.Random.Short(1, 100));
@@ -281,7 +281,7 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
             f.Date.Future(10),
             f.PickRandom(shippers).Id,
             f.Random.Decimal(1, 100),
-            f.Company.CompanyName(),
+            f.Company.CompanyName().Truncate(Order.ShipNameMaxLength),
             _addressFaker.Generate()
         ));
 

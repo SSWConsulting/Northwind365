@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Northwind.Domain.Employees;
+using Northwind.Domain.Territories;
 
 namespace Northwind.Infrastructure.Persistence.Configuration;
 
@@ -16,7 +17,7 @@ public class EmployeeTerritoryConfiguration : IEntityTypeConfiguration<EmployeeT
 
         builder.Property(e => e.TerritoryId)
             .HasColumnName("TerritoryID")
-            .HasMaxLength(20);
+            .HasMaxLength(Territory.IdMaxLength);
 
         // builder.HasOne(d => d.Employee)
         //     .WithMany(p => p.Territories)

@@ -81,14 +81,40 @@ public class OrderTests
         order.OrderDetails.Should().ContainSingle().Which.Quantity.Should().Be(short.MaxValue);
     }
 
-    private static Order CreateOrder() => Order.Create(
-        CustomerId.From("ALFKI"),
-        null,
-        new DateTime(2026, 1, 1),
-        new DateTime(2026, 1, 8),
-        new DateTime(2026, 1, 3),
-        ShipperId.From(1),
-        10m,
-        "Alfreds Futterkiste",
-        Address.Create("Obere Str. 57", "Berlin", "NA", new PostCode("12209"), new Country("Germany")));
+    [Fact]
+    public void Create_GivenMaximumLengths_Succeeds()
+    {
+        var order = CreateOrder(new string('A', Customer.IdMaxLength), new string('s', Order.ShipNameMaxLength));
+
+        order.CustomerId.Value.Should().HaveLength(10);
+        order.ShipName.Should().HaveLength(40);
+    }
+
+    [Fact]
+    public void Create_GivenCustomerIdTooLong_Throws()
+    {
+        var act = () => CreateOrder(customerId: new string('A', Customer.IdMaxLength + 1));
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void Create_GivenShipNameTooLong_Throws()
+    {
+        var act = () => CreateOrder(shipName: new string('s', Order.ShipNameMaxLength + 1));
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    private static Order CreateOrder(string customerId = "ALFKI", string shipName = "Alfreds Futterkiste") =>
+        Order.Create(
+            CustomerId.From(customerId),
+            null,
+            new DateTime(2026, 1, 1),
+            new DateTime(2026, 1, 8),
+            new DateTime(2026, 1, 3),
+            ShipperId.From(1),
+            10m,
+            shipName,
+            Address.Create("Obere Str. 57", "Berlin", "NA", new PostCode("12209"), new Country("Germany")));
 }
