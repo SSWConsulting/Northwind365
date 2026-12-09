@@ -3,8 +3,8 @@ namespace Northwind.Domain.Common;
 public record Address : IValueObject
 {
     public const int Line1MaxLength = 60;
-    public const int CityMaxLength = 15;
-    public const int RegionMaxLength = 15;
+    public const int CityMaxLength = 50;
+    public const int RegionMaxLength = 100;
 
     // NOTE: Need to use a static method as EF does not support complex type injection via constructors
     // https://github.com/dotnet/efcore/issues/31621

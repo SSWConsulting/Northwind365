@@ -14,8 +14,8 @@ public class AddressTests
             new string('c', Address.RegionMaxLength), PostCode, Country);
 
         address.Line1.Should().HaveLength(60);
-        address.City.Should().HaveLength(15);
-        address.Region.Should().HaveLength(15);
+        address.City.Should().HaveLength(50);
+        address.Region.Should().HaveLength(100);
     }
 
     [Fact]
