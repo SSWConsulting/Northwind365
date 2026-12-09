@@ -8,7 +8,8 @@ internal static class AddressConfiguration
     internal static void BuildAction(ComplexPropertyBuilder<Address> addressBuilder)
     {
         addressBuilder.Property(m => m.Line1).HasMaxLength(Address.Line1MaxLength);
-        // The city, region and country columns are wider than the domain limits (Address.CityMaxLength and so on)
+        // The city, region and country columns are wider than the domain limits (Address.CityMaxLength,
+        // Address.RegionMaxLength, Country.NameMaxLength). They stay as they are, so no migration is needed
         addressBuilder.Property(m => m.City).HasMaxLength(50);
         addressBuilder.Property(m => m.Region).HasMaxLength(100);
 
