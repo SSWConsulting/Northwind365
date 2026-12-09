@@ -18,16 +18,33 @@ public class Customer : AggregateRoot<CustomerId>
 
     private Customer() { }
 
-    public static Customer Create(CustomerId customerId, string companyName, string contactName, string contactTitle,
-        Address address, Phone phone, Phone fax)
+    /// <summary>
+    /// Creates a customer, or returns <see cref="CustomerErrors.PhoneNotInQueensland"/> and
+    /// <see cref="CustomerErrors.FaxNotInQueensland"/> when a Queensland customer's numbers break the same rule
+    /// <see cref="UpdatePhone"/> and <see cref="UpdateFax"/> enforce. A customer may have no phone or no fax (an
+    /// empty number), and the rule applies only to a number that is present.
+    /// </summary>
+    public static ErrorOr<Customer> Create(CustomerId customerId, string companyName, string contactName,
+        string contactTitle, Address address, Phone phone, Phone fax)
     {
-        var customer = new Customer
-        {
-            Id = customerId, CompanyName = companyName, Phone = phone, Fax = fax,
-        };
+        // Null is tolerated, as it was before the move to BCL guards
+        if (customerId.Value is not null)
+            ThrowIfGreaterThan(customerId.Value.Length, IdMaxLength, nameof(customerId));
 
+        ThrowIfCompanyNameTooLong(companyName);
+
+        var customer = new Customer { Id = customerId, CompanyName = companyName };
+
+        // The address first, as it decides whether the Queensland phone and fax rules apply
         customer.UpdateAddress(address);
         customer.UpdateContact(contactName, contactTitle);
+
+        var phoneResult = customer.UpdatePhone(phone);
+        var faxResult = customer.UpdateFax(fax);
+
+        List<Error> errors = [.. phoneResult.ErrorsOrEmptyList, .. faxResult.ErrorsOrEmptyList];
+        if (errors.Count > 0)
+            return errors;
 
         customer.AddDomainEvent(new CustomerCreatedEvent(customer.Id));
 
@@ -63,9 +80,13 @@ public class Customer : AggregateRoot<CustomerId>
         ContactTitle = contactTitle!;
     }
 
+    /// <summary>
+    /// Sets the phone. For a Queensland customer a phone that is present must be a Queensland land line; an empty
+    /// phone is accepted.
+    /// </summary>
     public ErrorOr<Success> UpdatePhone(Phone phone)
     {
-        if (IsInQueensland && !phone.IsQueenslandLandLine)
+        if (IsInQueensland && phone.HasNumber && !phone.IsQueenslandLandLine)
             return CustomerErrors.PhoneNotInQueensland;
 
         Phone = phone;
@@ -73,9 +94,13 @@ public class Customer : AggregateRoot<CustomerId>
         return Result.Success;
     }
 
+    /// <summary>
+    /// Sets the fax. For a Queensland customer a fax that is present must be a Queensland land line; an empty fax
+    /// is accepted.
+    /// </summary>
     public ErrorOr<Success> UpdateFax(Phone fax)
     {
-        if (IsInQueensland && !fax.IsQueenslandLandLine)
+        if (IsInQueensland && fax.HasNumber && !fax.IsQueenslandLandLine)
             return CustomerErrors.FaxNotInQueensland;
 
         Fax = fax;
@@ -86,7 +111,15 @@ public class Customer : AggregateRoot<CustomerId>
     public void UpdateCompanyName(string companyName)
     {
         ThrowIfNullOrWhiteSpace(companyName);
+        ThrowIfCompanyNameTooLong(companyName);
         CompanyName = companyName;
+    }
+
+    // Create has always accepted a null company name, so null is tolerated here
+    private static void ThrowIfCompanyNameTooLong(string companyName)
+    {
+        if (companyName is not null)
+            ThrowIfGreaterThan(companyName.Length, CompanyNameMaxLength, nameof(companyName));
     }
 
     public bool CanDelete()

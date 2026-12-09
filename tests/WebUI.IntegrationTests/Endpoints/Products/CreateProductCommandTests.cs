@@ -133,6 +133,40 @@ public class CreateProductCommandTests(TestingDatabaseFixture fixture) : Integra
     }
 
     [Fact]
+    public async Task Command_WithUnitPriceOverTheMoneyLimit_ShouldReturnValidationProblemKeyedByPropertyName()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = new CreateProductCommand("Coffee", 1000000000000000m, null, null, false);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/products", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["UnitPrice"]);
+        (await GetQueryable<Product>().AnyAsync(CancellationToken)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Command_WithNegativeUnitPrice_ShouldReturnValidationProblemKeyedByPropertyName()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = new CreateProductCommand("Coffee", -0.01m, null, null, false);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/products", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["UnitPrice"]);
+        (await GetQueryable<Product>().AnyAsync(CancellationToken)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Command_WithNumberSentAsString_ShouldReturnBadRequest()
     {
         // Arrange
@@ -146,5 +180,59 @@ public class CreateProductCommandTests(TestingDatabaseFixture fixture) : Integra
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await GetQueryable<Product>().AnyAsync(CancellationToken)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Command_WithUnknownCategory_ShouldReturnValidationProblemKeyedByCategoryId()
+    {
+        // Arrange
+        var supplier = SupplierFactory.Generate();
+        await AddAsync(supplier);
+        var client = await GetAuthenticatedClientAsync();
+        var command = new CreateProductCommand("Coffee", 19.00m, supplier.Id.Value, 999_999, false);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/products", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["CategoryId"]);
+        (await GetQueryable<Product>().AnyAsync(CancellationToken)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Command_WithUnknownSupplier_ShouldReturnValidationProblemKeyedBySupplierId()
+    {
+        // Arrange
+        var category = CategoryFactory.Generate();
+        await AddAsync(category);
+        var client = await GetAuthenticatedClientAsync();
+        var command = new CreateProductCommand("Coffee", 19.00m, 999_999, category.Id.Value, false);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/products", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["SupplierId"]);
+        (await GetQueryable<Product>().AnyAsync(CancellationToken)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Command_WithUnknownCategoryAndSupplier_ShouldReturnValidationProblemForBoth()
+    {
+        // Arrange
+        var client = await GetAuthenticatedClientAsync();
+        var command = new CreateProductCommand("Coffee", 19.00m, 999_998, 999_999, false);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/products", command, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.ReadValidationProblemAsync(CancellationToken);
+        problem.Errors.Keys.Should().BeEquivalentTo(["CategoryId", "SupplierId"]);
     }
 }

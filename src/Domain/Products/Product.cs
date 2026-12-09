@@ -12,6 +12,9 @@ public class Product : AggregateRoot<ProductId>
 {
     public const int ProductNameMaxLength = 40;
 
+    // The largest value a SQL Server money column holds
+    public const decimal UnitPriceMax = 922_337_203_685_477.5807m;
+
     public string ProductName { get; private set; } = null!;
     public SupplierId? SupplierId { get; private set; }
     public CategoryId? CategoryId { get; private set; }
@@ -34,20 +37,28 @@ public class Product : AggregateRoot<ProductId>
     public static Product Create(string productName, CategoryId? categoryId, SupplierId? supplierId,
         decimal? unitPrice, bool discontinued)
     {
-        var product = new Product { UnitPrice = unitPrice };
+        var product = new Product();
 
-        product.UpdateProduct(productName, categoryId, supplierId, discontinued);
+        product.UpdateProduct(productName, categoryId, supplierId, unitPrice, discontinued);
 
         return product;
     }
 
     public void UpdateProduct(string productName, CategoryId? categoryId, SupplierId? supplierId,
-        bool discontinued)
+        decimal? unitPrice, bool discontinued)
     {
         ThrowIfNullOrWhiteSpace(productName);
+        ThrowIfGreaterThan(productName.Length, ProductNameMaxLength, nameof(productName));
+        if (unitPrice is { } price)
+        {
+            ThrowIfNegative(price, nameof(unitPrice));
+            ThrowIfGreaterThan(price, UnitPriceMax, nameof(unitPrice));
+        }
+
         ProductName = productName;
         CategoryId = categoryId;
         SupplierId = supplierId;
+        UnitPrice = unitPrice;
         Discontinued = discontinued;
     }
 

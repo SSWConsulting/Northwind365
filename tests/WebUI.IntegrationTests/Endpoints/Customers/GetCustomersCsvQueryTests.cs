@@ -14,7 +14,7 @@ public class GetCustomersCsvQueryTests(TestingDatabaseFixture fixture) : Integra
         // Arrange
         var address = Address.Create("Obere Str. 57", "Berlin", "Region", new PostCode("12209"), new Country("Germany"));
         var customer = Customer.Create(CustomerId.From("ALFKI"), "Alfreds Futterkiste", "Maria Anders",
-            "Sales Representative", address, new Phone("030-0076545"), new Phone("030-0074321"));
+            "Sales Representative", address, new Phone("030-0076545"), new Phone("030-0074321")).Value;
         await AddAsync(customer);
         var client = await GetAuthenticatedClientAsync();
 

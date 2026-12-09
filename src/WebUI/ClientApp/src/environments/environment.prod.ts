@@ -1,4 +1,6 @@
 export const environment = {
     production: true,
-    apiBaseUrl: "https://northwindtraders.azurewebsites.net"
+    // Empty means the same origin: the web project serves both the SPA and the API, and the
+    // AuthorizeInterceptor only adds the bearer token to same-origin requests.
+    apiBaseUrl: ""
 };

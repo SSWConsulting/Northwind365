@@ -46,11 +46,11 @@ Both use the same database and connection name (`Northwind`) and share `__EFMigr
 
 ## Angular SPA and TypeScript client
 
-The SPA lives in `src/WebUI/ClientApp` (Angular 17) and is served by the WebUI (SpaProxy in Development). Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files.
+The SPA lives in `src/WebUI/ClientApp` (Angular 17) and is served by the WebUI (SpaProxy in Development). Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files. `dotnet publish` of `src/WebUI` runs `npm install` and `npm run build` in `ClientApp` and copies `ClientApp/dist` (the `outputPath` in `angular.json`) into the published `wwwroot`; it fails if the build wrote no `dist/index.html`, so keep the two paths in step.
 
 ## Authentication
 
-ASP.NET Core Identity API endpoints (bearer token) are mapped under `/api/auth` (`/api/auth/login`, `/api/auth/register`, `/api/auth/refresh`, `/api/auth/manage/info`, and the other `MapIdentityApi` routes). `/api/customers` and `/api/categories` call `RequireAuthorization()` on the whole group, so anonymous requests get 401. `/api/products` calls `AllowAnonymous()` on its group, so every product endpoint, including create, update and delete, is open to anonymous callers.
+ASP.NET Core Identity API endpoints (bearer token) are mapped under `/api/auth` (`/api/auth/login`, `/api/auth/register`, `/api/auth/refresh`, `/api/auth/manage/info`, and the other `MapIdentityApi` routes). `/api/customers` and `/api/categories` call `RequireAuthorization()` on the whole group, so anonymous requests get 401. `/api/products` also calls `RequireAuthorization()` on its group, so creating, updating and deleting a product need a bearer token (401 without one); its read endpoints (`GET /api/products`, `GET /api/products/{id}` and `GET /api/products/download`) call `AllowAnonymous()` and stay open to anonymous callers. The SPA's `AuthorizeInterceptor` adds the bearer token to same-origin requests once the user is logged in.
 
 ## Further Reading
 

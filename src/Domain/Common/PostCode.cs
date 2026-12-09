@@ -2,7 +2,7 @@ namespace Northwind.Domain.Common;
 
 public record PostCode : IValueObject
 {
-    public const int NumberMaxLength = 30;
+    public const int NumberMaxLength = 10;
 
     public PostCode(string postCode)
     {

@@ -20,10 +20,18 @@ internal sealed class UpdateProductCommandHandler(INorthwindDbContext dbContext)
         if (product is null)
             return ProductErrors.NotFound;
 
+        var categoryId = request.CategoryId is { } category ? CategoryId.From(category) : (CategoryId?)null;
+        var supplierId = request.SupplierId is { } supplier ? SupplierId.From(supplier) : (SupplierId?)null;
+
+        var missingReferences = await dbContext.FindMissingAsync(categoryId, supplierId, cancellationToken);
+        if (missingReferences.Count > 0)
+            return missingReferences;
+
         product.UpdateProduct(
             request.ProductName,
-            request.CategoryId is { } categoryId ? CategoryId.From(categoryId) : null,
-            request.SupplierId is { } supplierId ? SupplierId.From(supplierId) : null,
+            categoryId,
+            supplierId,
+            request.UnitPrice,
             request.Discontinued);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -37,5 +45,6 @@ internal sealed class UpdateProductCommandValidator : AbstractValidator<UpdatePr
     public UpdateProductCommandValidator()
     {
         RuleFor(x => x.ProductName).NotEmpty().MaximumLength(Product.ProductNameMaxLength);
+        RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0).LessThanOrEqualTo(Product.UnitPriceMax);
     }
 }

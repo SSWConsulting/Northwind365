@@ -105,6 +105,8 @@ dotnet ef migrations add <Name> --context NorthwindIdentityDbContext --project .
 
 Migrations are applied by the Aspire migration service, not when the web app starts.
 
+The .NET 11 upgrade reset the migrations to a fresh `Initial` migration per context, so a database created before the upgrade cannot be migrated forward and has to be recreated; for the local Aspire database, run the "Drop Database" command on the `Northwind` resource in the Aspire dashboard (registered by `WithDropDatabaseCommand` in `tools/AppHost`), then restart the `migrations` resource (or run `aspire run` again) so the migration service creates and migrates it again.
+
 ### Regenerating the TypeScript client
 
 The Angular app calls the API through a generated client, `src/WebUI/ClientApp/src/app/northwind-traders-api.ts`. A Debug build of `src/WebUI` writes the OpenAPI document to `src/WebUI/wwwroot/api/specification.json` and regenerates the client with NSwag:

@@ -67,15 +67,28 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
         if (DbContext.Customers.Any())
             return;
 
-        var faker = new Faker<Customer>().CustomInstantiator(f => Customer.Create(
-            CustomerId.From(f.Commerce.Ean8()),
-            f.Company.CompanyName(0),
-            f.Name.FullName(),
-            f.Name.JobTitle(),
-            _addressFaker.Generate(),
-            new Phone(f.Phone.PhoneNumber()),
-            new Phone(f.Phone.PhoneNumber())
-        ));
+        var faker = new Faker<Customer>().CustomInstantiator(f =>
+        {
+            // Generated in the same order as before, and values longer than a domain limit are truncated to it.
+            // With the current seed no customer lands in Queensland; if one did, the fallback below would draw two
+            // more random values and the data seeded after it would differ
+            var id = CustomerId.From(f.Commerce.Ean8());
+            var companyName = f.Company.CompanyName(0).Truncate(Customer.CompanyNameMaxLength);
+            var contactName = f.Name.FullName();
+            var contactTitle = f.Name.JobTitle();
+            var address = _addressFaker.Generate();
+
+            var customer = Customer.Create(id, companyName, contactName, contactTitle, address,
+                new Phone(f.Phone.PhoneNumber()), new Phone(f.Phone.PhoneNumber()));
+
+            // A random address can land in Queensland (Australia, 4xxx postcode), where the domain requires
+            // Queensland landlines; give those customers 07 numbers rather than fail the seed
+            if (customer.IsError)
+                customer = Customer.Create(id, companyName, contactName, contactTitle, address,
+                    new Phone(f.Phone.PhoneNumber("07 #### ####")), new Phone(f.Phone.PhoneNumber("07 #### ####")));
+
+            return customer.Value;
+        });
 
         var customers = faker.Generate(NumCustomers);
         await DbContext.Customers.AddRangeAsync(customers, cancellationToken);
@@ -143,11 +156,11 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
 
     private readonly Faker<Address> _addressFaker = new Faker<Address>()
         .CustomInstantiator(f => Address.Create(
-            f.Address.StreetAddress(),
-            f.Address.City(),
-            f.Address.State(),
-            new PostCode(f.Address.ZipCode().Truncate(30)),
-            new Country(f.Address.Country().Truncate(15))
+            f.Address.StreetAddress().Truncate(Address.Line1MaxLength),
+            f.Address.City().Truncate(Address.CityMaxLength),
+            f.Address.State().Truncate(Address.RegionMaxLength),
+            new PostCode(f.Address.ZipCode().Truncate(PostCode.NumberMaxLength)),
+            new Country(f.Address.Country().Truncate(Country.NameMaxLength))
             ));
 
     private async Task SeedEmployeesAsync(CancellationToken cancellationToken)
@@ -229,7 +242,7 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
         {
             var product = Product.Create
             (
-                f.Commerce.ProductName(),
+                f.Commerce.ProductName().Truncate(Product.ProductNameMaxLength),
                 f.PickRandom(categories).Id,
                 f.PickRandom(suppliers).Id,
                 f.Random.Decimal(1, 100),

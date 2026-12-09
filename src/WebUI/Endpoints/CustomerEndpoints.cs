@@ -52,7 +52,8 @@ public static class CustomerEndpoints
                 return result.Match(_ => TypedResults.Created(), CustomResult.Problem);
             })
             .WithName("CreateCustomer")
-            .ProducesPost();
+            .ProducesPost()
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group
             .MapPut("/{id}", async (string id, [FromBody] UpdateCustomerCommand command, ISender sender,

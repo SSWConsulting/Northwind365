@@ -13,9 +13,10 @@ public static class ProductEndpoints
 {
     public static void MapProductEndpoints(this WebApplication app)
     {
+        // Writes require a login; the read endpoints opt out below, so a new endpoint is protected by default
         var group = app
             .MapApiGroup("products")
-            .AllowAnonymous();
+            .RequireAuthorization();
 
         group
             .MapGet("/", async (ISender sender, CancellationToken ct) =>
@@ -24,6 +25,7 @@ public static class ProductEndpoints
                 return TypedResults.Ok(result);
             })
             .WithName("GetProductsList")
+            .AllowAnonymous()
             .ProducesGet<ProductsListVm>();
 
         group
@@ -33,6 +35,7 @@ public static class ProductEndpoints
                 return TypedResults.File(file.Content, file.ContentType, file.FileName);
             })
             .WithName("GetProductsCsv")
+            .AllowAnonymous()
             .ProducesCsvFile();
 
         group
@@ -42,6 +45,7 @@ public static class ProductEndpoints
                 return result.Match(product => TypedResults.Ok(product), CustomResult.Problem);
             })
             .WithName("GetProductDetail")
+            .AllowAnonymous()
             .ProducesGet<ProductDetailVm>();
 
         group
