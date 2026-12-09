@@ -15,7 +15,8 @@ updates:
       prefix: "⬆️ .NET"
     rebase-strategy: auto
     ignore:
-      # MediatR 13 and later need a commercial licence; 12.5.0 is the last Apache-2.0 release
+      # MediatR 13 and later are RPL-1.5 or commercially licensed; 12.5.0 is the last Apache-2.0 release.
+      # This also stops Dependabot security updates that need 13 or later.
       - dependency-name: "MediatR"
         versions: [ ">=13.0.0" ]
 
