@@ -1,4 +1,5 @@
 import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing';
+import { RouterModule } from '@angular/router';
 
 import { LoginMenuComponent } from './login-menu.component';
 
@@ -8,7 +9,8 @@ describe('LoginMenuComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ LoginMenuComponent ]
+      declarations: [ LoginMenuComponent ],
+      imports: [ RouterModule.forRoot([]) ]
     })
     .compileComponents();
   }));
