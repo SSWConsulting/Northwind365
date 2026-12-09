@@ -184,7 +184,7 @@ CSV download endpoints (`/api/products/download`, `/api/customers/download`) use
 
 ## OpenAPI and the Angular client
 
-Debug builds of `src/WebUI` (without `SkipNSwag`) write `wwwroot/api/specification.json` and regenerate `ClientApp/src/app/northwind-traders-api.ts` with NSwag (`src/WebUI/nswag.json`, `fromDocument`). Both files are generated: do not edit them by hand. `-p:SkipNSwag=True` skips generation, and Release builds never regenerate. The OpenAPI document is OpenAPI 3.0. Document generation starts the app host at build time, so health-check and database setup must not throw without a connection string. Interactive docs are at `/scalar/v1`. `JsonNumberHandling.Strict` and the schema transformer in `src/WebUI/DependencyInjection.cs` (closed DTO objects) shape the document and so the client.
+Debug builds of `src/WebUI` (without `SkipNSwag`) write `wwwroot/api/specification.json` and regenerate `ClientApp/src/app/northwind-traders-api.ts` with NSwag (`src/WebUI/nswag.json`, `fromDocument`). Both files are generated: do not edit them by hand. `-p:SkipNSwag=True` skips generation, and Release builds never regenerate. The OpenAPI document is OpenAPI 3.0. Document generation starts the app host at build time, and so does `dotnet ef`, so health-check and database setup must not throw without a connection string. Interactive docs are at `/scalar/v1`. `JsonNumberHandling.Strict` and the schema transformer in `src/WebUI/DependencyInjection.cs` (closed DTO objects) shape the document and so the client.
 
 ## Specifications
 

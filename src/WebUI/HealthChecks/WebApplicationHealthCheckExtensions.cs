@@ -41,7 +41,9 @@ public static class WebApplicationHealthCheckExtensions
         var connectionString = config.GetConnectionString(ConnectionStringNames.Northwind);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
-            if (Assembly.GetEntryAssembly()?.GetName().Name == BuildTimeDocumentGenerator)
+            // Tools that start the app without a database: the build-time OpenAPI generator, and 'dotnet ef',
+            // which builds the host only to create the DbContexts. Skip the health checks for them.
+            if (Assembly.GetEntryAssembly()?.GetName().Name == BuildTimeDocumentGenerator || EF.IsDesignTime)
                 return;
 
             throw new InvalidOperationException(
