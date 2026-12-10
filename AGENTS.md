@@ -25,7 +25,7 @@ Dockerfile           # Runtime-only image built from publish output
 ```
 
 - `tools/AppHost/AppHost.cs` wires SQL Server (a persistent container locally), the `migrations` project and the `api` project, which waits for migrations to complete. It is for local runs only: nothing is deployed from it.
-- `tools/MigrationService/Worker.cs` migrates Identity then Northwind, then seeds when `Seed:Enabled` is true (unset: only in Development) and exits. It creates a missing database unless `Database:CreateIfMissing` is false. Seeding holds a SQL Server app lock, so two instances cannot seed at once.
+- `tools/MigrationService/Worker.cs` migrates Identity then Northwind, then seeds when `Seed:Enabled` is true (unset: only in Development) and exits. It creates a missing database unless `Database:CreateIfMissing` is false. Seeding holds a SQL Server session app lock on a connection of its own, so a second instance waits for the first to finish; if the lock is lost mid-seed, the migrator stops with a non-zero exit code rather than seed unlocked. Any failure or cancellation exits non-zero.
 
 **Dependency Flow**: WebUI → Application → Domain ← Infrastructure
 
