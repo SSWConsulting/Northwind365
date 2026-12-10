@@ -62,9 +62,13 @@ aspire run
 
 Aspire starts a SQL Server container, runs the migration service (applies the migrations for both DbContexts and seeds sample data in Development), and then starts the web app. The Aspire dashboard shows the URL of each resource.
 
-* Web UI: the Angular SPA is served by the web app. In Development the web app starts the SPA dev server at [https://localhost:44427/](https://localhost:44427/)
-* API reference (Scalar): `/scalar/v1` on the web app's HTTPS address, for example [https://localhost:44376/scalar/v1](https://localhost:44376/scalar/v1)
-* OpenAPI document: `/openapi/v1.json`
+* Marketing site: the root of the web app, for example [https://localhost:44376/](https://localhost:44376/)
+* Web UI: the Angular SPA under `/app/`, for example [https://localhost:44376/app/](https://localhost:44376/app/). In Development the web app starts the SPA dev server and redirects `/app/` to it at [https://localhost:44427/app/](https://localhost:44427/app/)
+* API reference (Scalar): [https://localhost:44376/app/scalar/v1](https://localhost:44376/app/scalar/v1)
+* OpenAPI document: `/app/openapi/v1.json`; the API itself is under `/app/api`
+* Health check: `/health` at the root
+
+The Aspire dashboard links the marketing site, the app and the API reference on the `api` resource.
 
 The `WebUI` project doesn't start on its own unless `ConnectionStrings:Northwind` is set: the Aspire AppHost supplies it, and the migration service creates the database.
 
@@ -84,7 +88,8 @@ src/
   Domain/          Entities, value objects, specifications, domain events
   Application/     Use cases (commands and queries), validators
   Infrastructure/  EF Core, ASP.NET Core Identity, CSV export
-  WebUI/          Minimal API endpoints, OpenAPI, hosts the Angular app
+  MarketingSite/   Static marketing site, served at /
+  WebUI/          Minimal API endpoints, OpenAPI, hosts the Angular app under /app
     ClientApp/     Angular SPA
 tools/
   AppHost/         Aspire orchestration
@@ -150,8 +155,7 @@ Architecture decision records are in [docs/adr](docs/adr). `AGENTS.md` files at 
 
 ## Marketing
 
-Marketing site can be found at [northwind365.com](https://northwind365.com/) which is deployed
-from [Northwind365.Website](https://github.com/SSWConsulting/Northwind365.Website).
+The marketing site is in [`src/MarketingSite`](src/MarketingSite). It is plain HTML and CSS, served by the web app at the site root; the application is under `/app`. It was imported from [Northwind365.Website](https://github.com/SSWConsulting/Northwind365.Website); make changes here, not in that repository.
 
 ## License
 

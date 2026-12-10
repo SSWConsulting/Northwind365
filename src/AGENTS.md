@@ -162,6 +162,8 @@ Domain methods that can reject input return `ErrorOr<T>` with errors from `{Feat
 
 ## Minimal API Endpoints
 
+All routes are relative to the `/app` path base (see "Site layout and pipeline order" below): a route mapped as `api/customers` is served at `/app/api/customers`. Do not add `app` to route templates.
+
 Location: `src/WebUI/Endpoints/{Feature}Endpoints.cs` (`CategoryEndpoints`, `CustomerEndpoints`, `ProductEndpoints`). Each file builds a group with `app.MapApiGroup("customers")` (route prefix `api/`, tag, defined in `Extensions/WebApplicationExt.cs`) and sets authorization on the group: `RequireAuthorization()` for all three. The product read endpoints (list, detail, CSV download) add `AllowAnonymous()` to opt out, so product writes need a login and any new product endpoint is protected by default. Endpoints must not reference the DbContext (architecture test); they send a MediatR request and map the result. From `CustomerEndpoints`:
 
 ```csharp
@@ -187,7 +189,21 @@ CSV download endpoints (`/api/products/download`, `/api/customers/download`) use
 
 ## OpenAPI and the Angular client
 
-Debug builds of `src/WebUI` (without `SkipNSwag`) write `wwwroot/api/specification.json` and regenerate `ClientApp/src/app/northwind-traders-api.ts` with NSwag (`src/WebUI/nswag.json`, `fromDocument`). Both files are generated: do not edit them by hand. `-p:SkipNSwag=True` skips generation, and Release builds never regenerate. The OpenAPI document is OpenAPI 3.0. Document generation starts the app host at build time, and so does `dotnet ef`, so health-check and database setup must not throw without a connection string. Interactive docs are at `/scalar/v1`. `JsonNumberHandling.Strict` and the schema transformer in `src/WebUI/DependencyInjection.cs` (closed DTO objects) shape the document and so the client.
+Debug builds of `src/WebUI` (without `SkipNSwag`) write `wwwroot/api/specification.json` and regenerate `ClientApp/src/app/northwind-traders-api.ts` with NSwag (`src/WebUI/nswag.json`, `fromDocument`). Both files are generated: do not edit them by hand. `-p:SkipNSwag=True` skips generation, and Release builds never regenerate. The OpenAPI document is OpenAPI 3.0. Document generation starts the app host at build time, and so does `dotnet ef`, so health-check and database setup must not throw without a connection string. The document is served at `/app/openapi/v1.json`; its path keys stay `/api/...` and its `servers` URL ends with `/app` (taken from the request, so behind a proxy it follows `X-Forwarded-Proto` when forwarded headers are enabled). The build-time document has no `servers`, so the path base does not change the generated client. Interactive docs are at `/app/scalar/v1`; Scalar loads `openapi/v1.json` relative to the path base. `JsonNumberHandling.Strict` and the schema transformer in `src/WebUI/DependencyInjection.cs` (closed DTO objects) shape the document and so the client.
+
+## Site layout and pipeline order
+
+`src/WebUI/Program.cs` serves the static marketing site (`src/MarketingSite/`) at the root and the application under `/app` (`SitePaths.App` in `Extensions/MarketingSiteExt.cs`). Keep this middleware order:
+
+1. Exception handler / HSTS
+2. `UseHealthChecks()` - `/health` (and `/health-report` in Development) at the site root, for the hosting health probe
+3. `UseHttpsRedirection()`
+4. `UseMarketingSite(SitePaths.App)` - a terminal branch for every path outside `/app`: default files, static files from `<output>/MarketingSite`, then `404.html` with status 404. Nothing at the root reaches routing
+5. `UsePathBase(SitePaths.App)`, then `UseAppCanonicalPath()` - `/app` redirects to `/app/` and `/APP/x` to `/app/x` (308, query string kept)
+6. `UseRouting()` - explicit, after the path base. Without it `WebApplication` adds routing at the start of the pipeline, before `/app` is stripped, and no endpoint matches
+7. `UseStaticFiles()` (the SPA build in `wwwroot`), `UseAuthentication()`, `UseAuthorization()`, then the endpoints, `UseEventualConsistencyMiddleware()`, `MapDefaultEndpoints()` and `MapFallbackToFile("index.html")`
+
+`UsePathBase` alone still lets `/api/...` through at the root; the terminal marketing branch is what returns 404 there. Endpoints mapped by shared code also move under `/app` (the Development-only `/alive` is `/app/alive`); middleware placed before step 4 stays at the root. The marketing files are linked `Content` in `WebUI.csproj`; when the folder is missing (tools that start the app at build time) the branch uses an empty file provider and returns 404.
 
 ## Specifications
 

@@ -9,7 +9,8 @@ src/
 ├── Domain/          # Entities, Value Objects, Aggregates, Domain Events, Specifications
 ├── Application/     # Use Cases (Commands/Queries), Interfaces, Validators
 ├── Infrastructure/  # EF Core (NorthwindDbContext), ASP.NET Core Identity (NorthwindIdentityDbContext), CSV, services
-├── WebUI/          # Minimal API endpoints, OpenAPI, hosts the Angular SPA
+├── MarketingSite/   # Static marketing site served at the site root (/)
+├── WebUI/          # Minimal API endpoints, OpenAPI, hosts the Angular SPA; serves the app under /app
 │   └── ClientApp/   # Angular SPA and its generated TypeScript API client
 tools/
 ├── AppHost/         # .NET Aspire orchestration
@@ -35,7 +36,11 @@ Requires the .NET 11 SDK, Docker (SQL Server container), Node.js (`^20.19.0 || ^
 aspire run
 ```
 
-Aspire provisions SQL Server, runs the MigrationService (migrates both contexts, seeds in Development), then starts the API. In Development the seeder creates one login per seeded employee: `<firstname>.<lastname>@northwind` (lower case) with password `Northwind1!` (see `NorthwindDbContextInitializer.SeedUsersAsync`). Scalar API reference: `/scalar/v1` on the API's HTTPS address; OpenAPI document: `/openapi/v1.json`.
+Aspire provisions SQL Server, runs the MigrationService (migrates both contexts, seeds in Development), then starts the API. In Development the seeder creates one login per seeded employee: `<firstname>.<lastname>@northwind` (lower case) with password `Northwind1!` (see `NorthwindDbContextInitializer.SeedUsersAsync`). On the API's HTTPS address (`https://localhost:44376` locally): the marketing site at `/`, the SPA at `/app/` (in Development SpaProxy redirects `/app/` to `ng serve` at `https://localhost:44427/app/`), the Scalar API reference at `/app/scalar/v1` and the OpenAPI document at `/app/openapi/v1.json`. `/health` stays at the root. The Aspire dashboard links all three pages.
+
+## Site layout: marketing site at `/`, application under `/app`
+
+`src/WebUI/Program.cs` serves `src/MarketingSite/` (copied to `<output>/MarketingSite` as linked `Content` in `WebUI.csproj`, `README.md` excluded) for every path outside `/app`, with `404.html` for unknown paths, and serves everything else under the `/app` path base (`SitePaths.App` in `src/WebUI/Extensions/MarketingSiteExt.cs`). Routes are not prefixed: endpoints stay `/api/...` in code, in the OpenAPI path keys and in the generated client, and the path base adds `/app` in front. The pipeline order is a rule, see `src/AGENTS.md`, and the decision is in `docs/adr/20261210-serve-the-marketing-site-at-the-root-and-the-application-under-app.md`.
 
 ## Two DbContexts
 
@@ -46,11 +51,11 @@ Both use the same database and connection name (`Northwind`) and share `__EFMigr
 
 ## Angular SPA and TypeScript client
 
-The SPA lives in `src/WebUI/ClientApp` (Angular 21, built with the esbuild-based `@angular/build:application` builder; unit tests use Karma and Jasmine through `@angular/build:karma`) and is served by the WebUI (SpaProxy in Development). Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files. `dotnet publish` of `src/WebUI` runs `npm install` and `npm run build` in `ClientApp` and copies `ClientApp/dist` (`outputPath` in `angular.json`: `base` is `dist` and `browser` is `""`, so the files land directly in `dist/` rather than `dist/browser/`) into the published `wwwroot`; it fails if the build wrote no `dist/index.html`, so keep the two paths in step.
+The SPA lives in `src/WebUI/ClientApp` (Angular 21, built with the esbuild-based `@angular/build:application` builder; unit tests use Karma and Jasmine through `@angular/build:karma`) and is served by the WebUI under `/app/` (SpaProxy in Development). Its base href is `/app/` (`baseHref` in `angular.json` and `<base href>` in `src/index.html`; keep both in step with `SitePaths.App`); `app.module.ts` derives `API_BASE_URL` from the base href (`/app`), so the generated client calls `/app/api/...`. `proxy.conf.js` forwards `/app/api`, `/app/openapi` and `/app/scalar` from `ng serve` to the WebUI. Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files. `dotnet publish` of `src/WebUI` runs `npm install` and `npm run build` in `ClientApp` and copies `ClientApp/dist` (`outputPath` in `angular.json`: `base` is `dist` and `browser` is `""`, so the files land directly in `dist/` rather than `dist/browser/`) into the published `wwwroot`; it fails if the build wrote no `dist/index.html`, so keep the two paths in step.
 
 ## Authentication
 
-ASP.NET Core Identity API endpoints (bearer token) are mapped under `/api/auth` (`/api/auth/login`, `/api/auth/register`, `/api/auth/refresh`, `/api/auth/manage/info`, and the other `MapIdentityApi` routes). `/api/customers` and `/api/categories` call `RequireAuthorization()` on the whole group, so anonymous requests get 401. `/api/products` also calls `RequireAuthorization()` on its group, so creating, updating and deleting a product need a bearer token (401 without one); its read endpoints (`GET /api/products`, `GET /api/products/{id}` and `GET /api/products/download`) call `AllowAnonymous()` and stay open to anonymous callers. The SPA's `AuthorizeInterceptor` adds the bearer token to same-origin requests once the user is logged in.
+Routes below are relative to the `/app` path base: `/api/auth/login` is served at `/app/api/auth/login`. ASP.NET Core Identity API endpoints (bearer token) are mapped under `/api/auth` (`/api/auth/login`, `/api/auth/register`, `/api/auth/refresh`, `/api/auth/manage/info`, and the other `MapIdentityApi` routes). `/api/customers` and `/api/categories` call `RequireAuthorization()` on the whole group, so anonymous requests get 401. `/api/products` also calls `RequireAuthorization()` on its group, so creating, updating and deleting a product need a bearer token (401 without one); its read endpoints (`GET /api/products`, `GET /api/products/{id}` and `GET /api/products/download`) call `AllowAnonymous()` and stay open to anonymous callers. The SPA's `AuthorizeInterceptor` adds the bearer token to same-origin requests once the user is logged in.
 
 ## Further Reading
 
@@ -65,3 +70,4 @@ Architectural decisions are documented in `docs/adr/`. Key decisions:
 - Manual mapping over AutoMapper
 - Specifications in the Domain layer
 - NSwag generates the Angular client from the build-time OpenAPI document
+- The marketing site is served at the root and the application under `/app` (`UsePathBase`)
