@@ -100,6 +100,14 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      # Here and at the start of deploy-staging and swap, so a re-run of failed jobs (which re-uses
+      # the outputs of earlier jobs) checks again before it deploys.
+      - name: Refuse to release backwards
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: infra/scripts/release-guard.sh forward "$COMMIT_SHA"
+
       - name: What-if
         run: infra/scripts/deploy-infra.sh --what-if
 
@@ -177,6 +185,12 @@ jobs:
       - name: Read the Azure resource names
         run: infra/scripts/azure-context.sh
 
+      - name: Refuse to release backwards
+        if: env.ROLLBACK_TAG == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: infra/scripts/release-guard.sh forward "$COMMIT_SHA"
+
       - name: Build and push the image
         id: image
         env:
@@ -227,6 +241,8 @@ jobs:
       contents: read
     env:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      ROLLBACK_TAG: ${{ inputs.image_tag }}
+      COMMIT_SHA: ${{ github.sha }}
       VERSION: ${{ needs.deploy-staging.outputs.version }}
       DEPLOY_TIMEOUT_SECONDS: 600
       SMOKE_TIMEOUT_SECONDS: 600
@@ -247,6 +263,19 @@ jobs:
 
       - name: Read the Azure resource names
         run: infra/scripts/azure-context.sh
+
+      - name: Refuse to release backwards
+        if: env.ROLLBACK_TAG == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: infra/scripts/release-guard.sh forward "$COMMIT_SHA"
+
+      # Swap only what this run deployed: a re-run of this job after another release must not
+      # swap in whatever staging holds by then.
+      - name: Check staging runs this run's image
+        env:
+          IMAGE: ${{ needs.deploy-staging.outputs.image }}
+        run: infra/scripts/release-guard.sh staging-image "$IMAGE"
 
       # What production runs now, so a failed release can be swapped back and checked.
       - name: Record the production release
