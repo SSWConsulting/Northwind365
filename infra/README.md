@@ -183,4 +183,38 @@ Container logs: `az webapp log download -g <rg> -n <app> [--slot <slot>] --log-f
 
 ## PR previews
 
-PR previews are added in a follow-up PR.
+Comment `/deploy` on a pull request to deploy it to its own preview. Comment `/deploy <sha>` (7 or more characters) to deploy only if the PR head is still that commit. The bot replies with the URL.
+
+**Who can use it.** People with write access to the repository, on open PRs from a branch in this repository into `main`. Fork PRs are refused: their code never runs with Azure credentials. Maintainers can also run **Actions → pr-deploy-command → Run workflow** with the PR number.
+
+**What it creates.** A slot `pr-<n>` on the web app, at `https://app-northwind365-<suffix>-pr-<n>.azurewebsites.net`. Also a database `northwind-pr-<n>` on the preview SQL server, seeded with demo data, and an image tag `pr-<n>-<sha7>`. The slot runs as the PR identity, which cannot reach the production database. `/deploy` again updates the same preview.
+
+**How it stays safe** (`.github/workflows/pr-deploy-command.yml`):
+
+1. `validate` uses [comment-command-gate](https://github.com/SSWConsulting/comment-command-gate). It checks the commenter's role and that the PR is open and from a branch in this repository. It also records the head commit at that moment.
+2. `build` checks out that commit and publishes it. It is the only job that runs PR code. It has no secrets and a read-only token.
+3. `deploy` checks out `main`, not the PR. It downloads the build output as data, packages it with `main`'s Dockerfile and deploys it with Bicep (`create-pr-environment.bicep`). It waits for `/version.txt`, runs the smoke test and comments the URL.
+4. If any job fails, `notify-failure` comments with a link to the run. `issue_comment` runs don't show in the PR's checks.
+
+At most **3** previews run at once (`MAX_PR_SLOTS` in `.github/.env`). They share the production plan. A fourth PR gets a "no free slot" comment. A PR that already has a preview can always redeploy.
+
+**Clean-up.**
+
+- When a PR closes or merges, `pr-close-delete-env.yml` deletes its slot and database and removes its image tags. Run it by hand (with the PR number) to remove the preview of an open PR.
+- Every night, `daily-pr-preview-cleanup.yml` (`infra/scripts/pr-env-sweep.sh`) catches anything left over. It removes previews of closed PRs, old image tags of open PRs, and untagged images over a day old.
+
+From a terminal (after `eval "$(infra/scripts/azure-context.sh)"` and loading `.github/.env`):
+
+```bash
+infra/scripts/pr-env-down.sh 123                   # delete the preview of PR #123
+GITHUB_REPOSITORY=SSWConsulting/Northwind365 infra/scripts/pr-env-sweep.sh
+```
+
+**Not tested before merge.** `issue_comment` workflows only run from `main`. After this merges, try `/deploy` on a throwaway PR, then close it and check the slot, the database and the tags are gone.
+
+| Symptom | Fix |
+|---|---|
+| No reply to `/deploy` | The comment must start with `/deploy`. Check `AZURE_DEPLOY_ENABLED` is `true`. A closed PR gets no reply. Look at Actions → pr-deploy-command. |
+| "needs write access" | Ask a maintainer to comment `/deploy`. |
+| "No PR preview slot is free" | Close an old PR, or run pr-close-delete-env for it. |
+| Preview shows "Login failed" | The same SQL `sid` issue as production (Troubleshooting). It affects the preview server too. |
