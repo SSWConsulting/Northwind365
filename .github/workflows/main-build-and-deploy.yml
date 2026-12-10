@@ -3,7 +3,8 @@ name: main-build-and-deploy
 # Release: build -> (infrastructure, if its inputs changed) -> image -> staging slot -> smoke test
 # -> swap -> smoke test production (and swap back if that fails).
 # Rollback: run it by hand with image_tag set to an earlier sha-<commit> tag. That skips the build
-# and the infrastructure, and releases the existing image through staging and the swap in the same way.
+# and the infrastructure, and releases the existing image through staging and the swap in the same way,
+# with that commit's own smoke test. A rollback that fails in production is not swapped back.
 
 on:
   push:
@@ -333,10 +334,13 @@ jobs:
             infra/scripts/smoke-test.sh "$URL" "$VERSION"
           fi
 
-      # Once, in this job only: nothing here starts another run, so a rollback cannot loop.
+      # Once, in this job only: nothing here starts another run, so it cannot loop. Never on a
+      # rollback: someone chose to leave the release now in staging, so a person decides.
       - name: Swap back
         id: swap-back
-        if: failure() && steps.smoke.outcome == 'failure' && steps.before.outputs.previous != ''
+        if: >-
+          failure() && inputs.image_tag == '' &&
+          steps.smoke.outcome == 'failure' && steps.before.outputs.previous != ''
         env:
           PREVIOUS: ${{ steps.before.outputs.previous }}
         run: infra/scripts/swap-back.sh "$PREVIOUS"
@@ -354,13 +358,18 @@ jobs:
       - name: Explain the failure
         if: failure()
         env:
+          SWAP: ${{ steps.swap.outcome }}
           SMOKE: ${{ steps.smoke.outcome }}
           SWAP_BACK: ${{ steps.swap-back.outcome }}
           PREVIOUS: ${{ steps.before.outputs.previous }}
         run: |
           swap_cmd="az webapp deployment slot swap -g $AZURE_RESOURCE_GROUP -n ${APP_SERVICE_NAME:-<app>} --slot staging --target-slot production"
-          if [ "$SMOKE" != "failure" ]; then
-            echo "::error::The release of $VERSION failed before its production smoke test. Check production now; see infra/README.md, Rollback."
+          if [ "$SWAP" = "skipped" ] || [ -z "$SWAP" ]; then
+            echo "::error::Nothing was swapped: a check before the swap failed (see the error above). Production is unchanged."
+          elif [ "$SMOKE" != "failure" ]; then
+            echo "::error::The release of $VERSION failed before its production smoke test. Check which version production serves (/version.txt) now; see infra/README.md, Rollback."
+          elif [ -n "${ROLLBACK_TAG:-}" ]; then
+            echo "::error::Rollback to $VERSION: production now runs $VERSION, and it failed its own smoke test there. It was not swapped back automatically. The version production ran before (${PREVIOUS:-none, the placeholder}) is in the staging slot. Check the container log above, /health and /version.txt of production and staging, and whether $VERSION works with the current database schema (migrations are not rolled back). To put the previous version back: '$swap_cmd' (infra/README.md, Rollback)."
           elif [ "$SWAP_BACK" = "success" ]; then
             echo "::error::$VERSION failed its smoke test in production, so it was swapped back. Production runs $PREVIOUS again and answers /health and /version.txt. $VERSION is in the staging slot for inspection."
           elif [ -z "$PREVIOUS" ]; then
