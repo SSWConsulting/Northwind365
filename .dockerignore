@@ -1,0 +1,4 @@
+# Allow-list: the image is assembled from publish output only (see Dockerfile)
+*
+!artifacts/publish/**
+!docker/entrypoint.sh
