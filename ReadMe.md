@@ -81,7 +81,7 @@ dotnet test
 
 The integration tests in `tests/WebUI.IntegrationTests` start SQL Server in Docker, so Docker must be running.
 
-The Aspire AppHost is for running locally only; the app is deployed as a container.
+The Aspire AppHost is for running locally only; the app is deployed as a container (see [Deployment](#deployment)).
 
 ### Run the container
 
@@ -112,7 +112,8 @@ tools/
 tests/
   Architecture.Tests/  Domain.UnitTests/  WebUI.IntegrationTests/
 docker/            Container entrypoint and the smoke-test compose file
-infra/scripts/     Publish and smoke-test scripts
+infra/             Azure infrastructure (Bicep), bootstrap script and runbook
+  scripts/         Publish, smoke-test and deploy scripts
 docs/adr/          Architecture decision records
 ```
 
@@ -165,6 +166,10 @@ Add `-p:SkipNSwag=true` to skip generation. Commit the regenerated files with yo
 * NetArchTest
 * Respawn
 * Bogus
+
+## Deployment
+
+The site and the app deploy together to Azure App Service as one container, with Azure SQL and a staging slot. A push to `main` releases through staging to production; commenting `/deploy` on a pull request creates a preview with its own database. [infra/README.md](infra/README.md) is the runbook: what is deployed, the one-time bootstrap, the first deployment, rollback, cost and troubleshooting.
 
 ## Architecture decisions
 

@@ -20,7 +20,8 @@ tests/
 ├── Domain.UnitTests/
 ├── WebUI.IntegrationTests/
 docker/              # Container entrypoint, CI smoke-test compose file and its row-count helper
-infra/scripts/       # publish.sh, smoke-test.sh (CI runs them; workflows reuse them rather than copy them)
+infra/               # Azure: Bicep (main.bicep, modules/), bootstrap script, runbook (README.md)
+├── scripts/         # The deploy steps as scripts: publish, smoke test, image, slots, PR previews. Workflows call them
 Dockerfile           # Runtime-only image built from publish output
 ```
 
@@ -46,6 +47,15 @@ Aspire provisions SQL Server, runs the MigrationService (migrates both contexts,
 The app ships as one runtime-only image. Nothing is compiled in the `Dockerfile`: `infra/scripts/publish.sh` runs `dotnet publish` (Release, `-p:UseAppHost=false`) on the host and writes `artifacts/publish/web/` (`Northwind.WebUI.dll` with the SPA in `wwwroot/` and the marketing site in `MarketingSite/`) and `artifacts/publish/migrations/` (`MigrationService.dll`), then writes the commit SHA to `web/MarketingSite/version.txt`, served at `/version.txt`. The `Dockerfile` copies those folders to `/app` and `/migrations` on `mcr.microsoft.com/dotnet/aspnet:11.0` and runs as the non-root `app` user on port 8080. `.dockerignore` is an allow-list, so `docker build` needs the publish output first.
 
 `docker/entrypoint.sh` runs the migrator from `/migrations`, then `exec`s the web app from `/app` (each from its own folder, which is the host's content root). A failed migration exits non-zero and stops the container before the web app starts. The two migrator settings, as environment variables: `Seed__Enabled=true` seeds outside Development (the demo data and logins above); `Database__CreateIfMissing=false` makes a missing database an error instead of creating it, for databases provisioned separately. `infra/scripts/smoke-test.sh <base-url> [expected-version]` checks a running site; CI runs it against `docker/compose.smoke.yml` (SQL Server plus the image), restarts the app and checks the seed did not run again.
+
+## Deployment
+
+The container runs on Azure App Service: one Linux web app with a `staging` slot, Azure SQL reached with a managed identity, images in Azure Container Registry. `infra/README.md` is the runbook (bootstrap, first deployment, rollback, troubleshooting, PR previews); read it before changing anything under `infra/` or the deploy workflows.
+
+- A push to `main` runs `main-build-and-deploy.yml`: build, image `sha-<commit>`, staging, smoke test, swap, smoke test production. It deploys `infra/main.bicep` first when infra files changed. Staging and production share one database, so the staging start migrates production's database: keep migrations backward compatible.
+- A `/deploy` comment on a PR (people with write access, branches in this repository only) runs `pr-deploy-command.yml`: the PR's code is built in a job with no secrets, then a job that runs only default-branch code packages and deploys it to a `pr-<n>` slot with its own database. Closing the PR removes the preview.
+- The deploy workflows do nothing until the repository variable `AZURE_DEPLOY_ENABLED` is `true` (set after the bootstrap and the first infrastructure deployment).
+- Keep logic in `infra/scripts/*.sh`, not in workflow YAML; pass event values to scripts through `env:`, never `${{ }}` inside `run:`; pin actions to full commit SHAs; never restore an Actions cache in `template-build.yml` or any job on the release path.
 
 ## Site layout: marketing site at `/`, application under `/app`
 
@@ -80,3 +90,4 @@ Architectural decisions are documented in `docs/adr/`. Key decisions:
 - Specifications in the Domain layer
 - NSwag generates the Angular client from the build-time OpenAPI document
 - The marketing site is served at the root and the application under `/app` (`UsePathBase`)
+- Azure App Service runs one container; GitHub Actions and Bicep deploy it
