@@ -84,8 +84,9 @@
   </Target>
 
   <Target Name="PublishRunWebpack" AfterTargets="ComputeFilesToPublish">
-    <!-- As part of publishing, ensure the JS resources are freshly built in production mode -->
-    <Exec WorkingDirectory="$(SpaRoot)" Command="npm install" />
+    <!-- As part of publishing, ensure the JS resources are freshly built in production mode.
+         'npm ci' installs exactly what package-lock.json records and fails if it is out of step with package.json. -->
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" />
     <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
     <Error Condition=" !Exists('$(SpaRoot)dist\index.html') " Text="The Angular build did not write $(SpaRoot)dist\index.html, so the published app would have no SPA. Check outputPath in $(SpaRoot)angular.json." />
 
