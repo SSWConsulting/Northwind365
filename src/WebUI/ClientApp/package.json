@@ -37,7 +37,7 @@
     "@angular/compiler-cli": "^21.2.27",
     "@types/file-saver": "^2.0.7",
     "@types/node": "^26.6.11",
-    "jsdom": "^29.1.1",
+    "jsdom": "^28.1.0",
     "typescript": "~5.9.3",
     "vitest": "^4.1.12"
   },
