@@ -10,7 +10,7 @@
 #
 # After a deployment it reads both images again and fails if either is not what it read before.
 #
-# Needs: AZURE_RESOURCE_GROUP. Optional: DEPLOYMENT_NAME (default northwind365-main).
+# Needs: AZURE_RESOURCE_GROUP. Optional: DEPLOYMENT_NAME (default northwind365-main), PROJECT_NAME (main.bicep's projectName).
 set -euo pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
@@ -68,6 +68,9 @@ fi
 set -- --resource-group "$AZURE_RESOURCE_GROUP" --name "$deployment" --template-file "$template" --only-show-errors
 if [ -n "$site_image" ]; then set -- "$@" --parameters siteLinuxFxVersion="$site_image"; fi
 if [ -n "$staging_image" ]; then set -- "$@" --parameters stagingLinuxFxVersion="$staging_image"; fi
+# The names azure-context.sh looks for are built from PROJECT_NAME (.github/.env), so main.bicep
+# must build them from the same value. Unset: main.bicep's default (northwind365).
+if [ -n "${PROJECT_NAME:-}" ]; then set -- "$@" --parameters projectName="$PROJECT_NAME"; fi
 
 log "az deployment group $mode --name $deployment"
 az deployment group "$mode" "$@"
