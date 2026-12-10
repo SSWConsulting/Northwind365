@@ -1,0 +1,32 @@
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+  <h1 class="h2">Orders</h1>
+</div>
+
+<h2>All Orders</h2>
+
+<div class="table-responsive">
+  <table class="table table-striped table-sm">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Customer</th>
+        <th>Order date</th>
+        <th>Shipped</th>
+        <th class="text-end">Lines</th>
+        <th class="text-end">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (order of vm?.orders; track order.orderId) {
+        <tr>
+          <td>{{ order.orderId }}</td>
+          <td>{{ order.customerName }}</td>
+          <td>{{ order.orderDate | date: 'mediumDate' }}</td>
+          <td>{{ order.shippedDate ? (order.shippedDate | date: 'mediumDate') : 'Not shipped' }}</td>
+          <td class="text-end">{{ order.lineCount }}</td>
+          <td class="text-end">{{ order.total | currency }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

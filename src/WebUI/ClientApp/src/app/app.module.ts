@@ -8,6 +8,7 @@ import { AppComponent } from './app.component';
 import { HomeComponent } from './home/home.component';
 import { ProductsComponent } from './products/products.component';
 import { CustomersComponent } from './customers/customers.component';
+import { OrdersComponent } from './orders/orders.component';
 import { NavTopMenuComponent } from './nav-top-menu/nav-top-menu.component';
 import { NavSideMenuComponent } from './nav-side-menu/nav-side-menu.component';
 import { CustomerDetailComponent } from './customer-detail/customer-detail.component';
@@ -36,6 +37,7 @@ export function apiBaseUrlFactory(platformLocation: PlatformLocation): string {
     HomeComponent,
     ProductsComponent,
     CustomersComponent,
+    OrdersComponent,
     CustomerDetailComponent,
     CamelCaseToText
   ],
