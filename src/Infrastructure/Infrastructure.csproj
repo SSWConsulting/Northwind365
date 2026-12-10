@@ -18,6 +18,10 @@
          EF Core versions compile but fail at runtime with MissingMethodException. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="EntityFrameworkCore.Exceptions.SqlServer" />
+    <!-- Microsoft.Data.SqlClient 7 no longer bundles Entra ID authentication: without this package a connection string
+         with 'Authentication=Active Directory Managed Identity' (Azure) fails with no authentication provider. Today it
+         also arrives through Aspire.Microsoft.EntityFrameworkCore.SqlServer; referenced directly so it cannot silently go. -->
+    <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" />
     <!-- Lifts KubernetesClient above the vulnerable 15.0.1 that AspNetCore.HealthChecks.UI pulls in
          (GHSA-w7r3-mgwf-4mqq). -->
     <PackageReference Include="KubernetesClient" />

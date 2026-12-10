@@ -16,7 +16,6 @@
     <PackageVersion Include="AspNetCore.HealthChecks.UI.InMemory.Storage" Version="9.0.0" />
     <PackageVersion Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="17.0.0" />
     <PackageVersion Include="AwesomeAssertions" Version="9.4.0" />
-    <PackageVersion Include="Azure.Identity" Version="1.13.0" />
     <PackageVersion Include="Bogus" Version="35.6.5" />
     <PackageVersion Include="CsvHelper" Version="33.1.0" />
     <PackageVersion Include="coverlet.collector" Version="6.0.2">
@@ -38,6 +37,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0"/>
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0"/>
     <PackageVersion Include="Microsoft.AspNetCore.SpaProxy" Version="11.0.0" />
+    <!-- Same version as the Microsoft.Data.SqlClient that Microsoft.EntityFrameworkCore.SqlServer resolves (7.1.1) -->
+    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0"/>
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
       <PrivateAssets>all</PrivateAssets>
