@@ -11,6 +11,9 @@ public partial class MarketingSiteFileTests
 {
     private static readonly string SiteFolder = Path.Combine(AppContext.BaseDirectory, "MarketingSite");
 
+    private static readonly HashSet<string> JavaScriptTypes =
+        new(StringComparer.OrdinalIgnoreCase) { "text/javascript", "application/javascript", "module" };
+
     public static TheoryData<string> Pages => new(
         Directory.EnumerateFiles(SiteFolder, "*.html").Select(Path.GetFileName).OfType<string>());
 
@@ -40,6 +43,11 @@ public partial class MarketingSiteFileTests
         // Assert
         foreach (Match script in scripts)
         {
+            // A data block (for example type="application/ld+json") is not run, so the policy does not apply to it
+            var type = ScriptType().Match(script.Groups["attributes"].Value);
+            if (type.Success && !JavaScriptTypes.Contains(type.Groups["type"].Value))
+                continue;
+
             var src = ScriptSource().Match(script.Groups["attributes"].Value);
             src.Success.Should().BeTrue($"{page} must not have an inline script (put it in js/): {script.Value}");
             script.Groups["body"].Value.Should().BeNullOrWhiteSpace($"{page} must not have an inline script body");
@@ -71,6 +79,10 @@ public partial class MarketingSiteFileTests
     [GeneratedRegex(@"\ssrc\s*=\s*[""'](?<url>[^""']+)[""']", RegexOptions.IgnoreCase)]
     private static partial Regex ScriptSource();
 
-    [GeneratedRegex(@"\son[a-z]+\s*=|javascript:", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\stype\s*=\s*[""']?(?<type>[^""'\s>]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex ScriptType();
+
+    // Only inside a tag: an on...= attribute, or a javascript: URL in an attribute that takes a URL. Page text is not matched.
+    [GeneratedRegex(@"<[^>]*\son[a-z]+\s*=[^>]*>|<[^>]*\s(?:href|src|action|formaction)\s*=\s*[""']?\s*javascript:[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex InlineScriptAttribute();
 }
