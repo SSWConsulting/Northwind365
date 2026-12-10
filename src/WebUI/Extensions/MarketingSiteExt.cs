@@ -1,0 +1,94 @@
+using Microsoft.Extensions.FileProviders;
+
+namespace Northwind.WebUI.Extensions;
+
+/// <summary>
+/// Paths that split the site: the static marketing site at the root and the application under <see cref="App"/>.
+/// </summary>
+public static class SitePaths
+{
+    /// <summary>
+    /// Path base of the application: the SPA, the API, the OpenAPI document and Scalar.
+    /// </summary>
+    public const string App = "/app";
+}
+
+public static class MarketingSiteExt
+{
+    private const string MarketingSiteFolder = "MarketingSite";
+    private const string NotFoundPage = "404.html";
+
+    /// <summary>
+    /// Serves the static marketing site for every request whose path is not under <paramref name="appPath"/>.
+    /// The branch is terminal: a root path that is not a marketing file gets the 404 page, so nothing at the
+    /// root (for example <c>/api/...</c>) reaches routing.
+    /// </summary>
+    public static IApplicationBuilder UseMarketingSite(this IApplicationBuilder app, PathString appPath)
+    {
+        var fileProvider = CreateFileProvider();
+
+        // StartsWithSegments uses the same rules as UsePathBase: whole segments, case-insensitive
+        app.MapWhen(
+            context => !context.Request.Path.StartsWithSegments(appPath),
+            site =>
+            {
+                site.UseDefaultFiles(new DefaultFilesOptions { FileProvider = fileProvider });
+                site.UseStaticFiles(new StaticFileOptions { FileProvider = fileProvider });
+                site.Run(context => WriteNotFoundAsync(context, fileProvider));
+            });
+
+        return app;
+    }
+
+    /// <summary>
+    /// Redirects <c>/app</c> to <c>/app/</c>, and a wrong-case path base such as <c>/APP/x</c> to <c>/app/x</c>,
+    /// keeping the query string. Runs after <c>UsePathBase(SitePaths.App)</c>.
+    /// </summary>
+    public static IApplicationBuilder UseAppCanonicalPath(this IApplicationBuilder app)
+    {
+        app.Use((context, next) =>
+        {
+            var request = context.Request;
+            var isCanonical = request.Path.HasValue && string.Equals(request.PathBase.Value, SitePaths.App, StringComparison.Ordinal);
+            if (isCanonical)
+                return next(context);
+
+            var path = request.Path.HasValue ? request.Path : new PathString("/");
+            var location = new PathString(SitePaths.App).Add(path).ToUriComponent() + request.QueryString.ToUriComponent();
+
+            // 308 keeps the method and body, so a POST to /APP/api/... is not turned into a GET
+            context.Response.Redirect(location, permanent: true, preserveMethod: true);
+            return Task.CompletedTask;
+        });
+
+        return app;
+    }
+
+    private static IFileProvider CreateFileProvider()
+    {
+        // The files are linked Content in WebUI.csproj, copied next to the assembly. Tools that start the app without
+        // them (build-time OpenAPI generation, 'dotnet ef') get an empty provider instead of an exception.
+        var root = Path.Combine(AppContext.BaseDirectory, MarketingSiteFolder);
+        return Directory.Exists(root) ? new PhysicalFileProvider(root) : new NullFileProvider();
+    }
+
+    private static async Task WriteNotFoundAsync(HttpContext context, IFileProvider fileProvider)
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+
+        if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
+            return;
+
+        var page = fileProvider.GetFileInfo(NotFoundPage);
+        if (!page.Exists)
+            return;
+
+        context.Response.ContentType = "text/html; charset=utf-8";
+        context.Response.ContentLength = page.Length;
+
+        if (HttpMethods.IsHead(context.Request.Method))
+            return;
+
+        await context.Response.SendFileAsync(page, context.RequestAborted);
+    }
+}

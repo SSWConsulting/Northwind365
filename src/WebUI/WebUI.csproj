@@ -11,7 +11,8 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);$(SpaRoot)node_modules\**</DefaultItemExcludes>
     <UserSecretsId>f887bb79-4c4b-46b5-a783-c7ca8d16c955</UserSecretsId>
 
-    <SpaProxyServerUrl>https://localhost:44427</SpaProxyServerUrl>
+    <!-- SpaProxy redirects only a request for this URL's path (/app/) to 'ng serve', which serves under the same base href -->
+    <SpaProxyServerUrl>https://localhost:44427/app/</SpaProxyServerUrl>
     <SpaProxyLaunchCommand>npm start</SpaProxyLaunchCommand>
   </PropertyGroup>
 
@@ -57,6 +58,14 @@
     <!-- Build-time only: not published -->
     <Content Remove="nswag.json" />
     <None Include="nswag.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The static marketing site served at the site root (Extensions/MarketingSiteExt.cs reads it from
+         <output>/MarketingSite). Copied to build and publish output; referencing projects (integration tests) get it too. -->
+    <Content Include="..\MarketingSite\**\*" Exclude="..\MarketingSite\README.md"
+             Link="MarketingSite\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="NSwag" AfterTargets="GenerateOpenApiDocuments" Condition=" '$(_GenerateApiClient)' == 'true' ">
