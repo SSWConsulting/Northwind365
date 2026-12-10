@@ -2,11 +2,11 @@
 // Azure SQL with managed identity auth, ACR, Log Analytics and Application Insights.
 //
 // Deploy with infra/scripts/deploy-infra.sh (deployment name northwind365-main). The
-// workflows read every resource name from this deployment's outputs (infra/scripts/azure-context.sh),
+// workflows find every resource in the resource group by type (infra/scripts/azure-context.sh),
 // so nothing environment-specific is committed. PR previews are added by create-pr-environment.bicep.
 // See infra/README.md.
 
-@description('Short lowercase name used in every resource name.')
+@description('Short name used in every resource name. Lowercase letters and digits only: it is part of the container registry name, which allows nothing else.')
 @minLength(3)
 @maxLength(16)
 param projectName string = 'northwind365'
@@ -26,7 +26,12 @@ param sqlDatabaseSku object = {
   capacity: 5
 }
 
-@description('Which id of each managed identity is the SQL Entra admin sid. Switch to clientId if the app logs "Login failed" for the identity (see infra/README.md).')
+// Microsoft's doc "Create server with Microsoft Entra-only authentication enabled" says the sid is the
+// Application ID for applications, and managed identities are applications. Microsoft's own tooling
+// sets the identity's principal (object) id instead: .NET Aspire (Aspire.Hosting.Azure.Sql, v17.0.0)
+// and the Azure Verified Module tests for avm/res/sql/server. principalId is the default because it is
+// the field-proven value. See infra/README.md, Troubleshooting, for the symptom and the switch.
+@description('Which id of each managed identity is the SQL Entra admin sid. principalId (object id) is what Aspire and the AVM tests use; the docs text says client (application) id. Switch to clientId if the container log shows "Login failed for user \'<token-identified principal>\'".')
 @allowed([
   'principalId'
   'clientId'

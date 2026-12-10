@@ -24,6 +24,13 @@ resource acr 'Microsoft.ContainerRegistry/registries@2025-11-01' = {
     // Registry-wide roles (AcrPull, AcrPush, AcrDelete) as the bootstrap and the slots expect.
     // The newer ABAC mode would need repository-scoped roles instead.
     roleAssignmentMode: 'LegacyRegistryPermissions'
+    policies: {
+      // App Service pulls with a managed identity, which uses an ARM-audience token. Set explicitly so
+      // the pulls do not depend on the registry's default or on a change made in the portal.
+      azureADAuthenticationAsArmPolicy: {
+        status: 'enabled'
+      }
+    }
   }
 }
 
