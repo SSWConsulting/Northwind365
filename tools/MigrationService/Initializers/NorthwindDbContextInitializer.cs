@@ -437,6 +437,8 @@ public class NorthwindDbContextInitializer(ILogger<NorthwindDbContextInitializer
             foreach (var employee in employees)
             {
                 var userName = $"{employee.FirstName}.{employee.LastName}@northwind".ToLower(CultureInfo.CurrentCulture);
+                // Registration is open and the seed names are public, so the user found by name may be one that someone
+                // registered, not one the seeder created. Harmless while Employee.UserId grants nothing; revisit if it does.
                 var userId = await userManager.CreateUserAsync(userName, "Northwind1!")
                              ?? await userManager.FindUserIdByNameAsync(userName);
 
