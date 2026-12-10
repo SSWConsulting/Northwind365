@@ -29,7 +29,7 @@ There are no secrets. The app reaches SQL and ACR with its managed identity. Git
 | `modules/appSettings.bicep` | The app settings of every slot, in one function. |
 | `create-pr-environment.bicep` | One PR preview: its database and its slot. |
 | `bootstrap/bootstrap.sh` | One-time setup of Azure and GitHub. |
-| `scripts/` | The deploy steps. The workflows call them, and you can run them from a terminal. |
+| `scripts/` | The deploy steps. The workflows call them, and you can run them from a terminal. `azure-context.sh` finds the resource names in the resource group. |
 | `../.github/.env` | Static names: project, image, deployment name, PR slot limit. |
 
 ## Prerequisites
@@ -57,16 +57,21 @@ It is safe to run again. It:
    - Contributor
    - AcrPush, and AcrDelete (for removing PR image tags)
    - Role Based Access Control Administrator, with a condition: it may only assign or remove **AcrPull**, and only for **service principals**. This lets `main.bicep` give the two managed identities AcrPull, and nothing else.
-4. Creates the GitHub environments `staging`, `production` and `pr-preview`. Each one only deploys from `main`. It sets the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`, and the variables `AZURE_RESOURCE_GROUP`, `AZURE_LOCATION` and `AZURE_DEPLOY_ENABLED=true`.
+4. Creates the GitHub environments `staging`, `production` and `pr-preview` if they do not exist, each deploying only from `main`. It does not change an environment that exists (apart from adding the `main` branch policy), so reviewers you add later stay. It sets the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`, and the variables `AZURE_RESOURCE_GROUP` and `AZURE_LOCATION`. It creates `AZURE_DEPLOY_ENABLED` as `false` if it does not exist, and never changes it after that.
 
-Every deploy workflow is skipped while `AZURE_DEPLOY_ENABLED` is not `true`. Set it to `false` to pause all deployments.
+Every deploy workflow except main-infra is skipped while `AZURE_DEPLOY_ENABLED` is not `true`. Set it to `false` to pause all deployments. main-infra runs only when someone starts it, so it ignores the variable: the first infrastructure deployment happens before the variable is turned on.
+
+**Recommended: required reviewers on `production`.** Settings → Environments → `production` → Required reviewers. Then every job that changes production waits for one of them: the infrastructure job and the swap of each release (two approvals when a release changes the infrastructure), and every main-infra run.
 
 ## 2. First infrastructure deployment
 
-Do this straight after the bootstrap. Until the infrastructure exists, a release fails at "Read the Azure resource names".
+Do this straight after the bootstrap, in this order. Deployments stay off until step 4.
 
-1. **Actions → main-infra → Run workflow**, with `what_if_only` ticked. Read the plan in the log.
-2. Run it again with `what_if_only` cleared. It takes about 10 minutes.
+1. **Actions → main-infra → Run workflow**, with `what_if_only` ticked. It runs the what-if only.
+2. Read the plan in the log. Check the resource names, the SKUs and the role assignments.
+3. Run it again with `what_if_only` cleared. It runs the what-if, then deploys. It takes about 10 minutes.
+4. Turn deployments on: `gh variable set AZURE_DEPLOY_ENABLED --repo SSWConsulting/Northwind365 --body true`.
+5. Release (next section).
 
 From a terminal (for example, to try a branch before it merges):
 
@@ -76,7 +81,9 @@ infra/scripts/deploy-infra.sh --what-if
 infra/scripts/deploy-infra.sh
 ```
 
-After this, every push to `main` that changes `infra/**.bicep` runs main-infra (what-if, then deploy).
+After this, the release deploys the infrastructure itself (what-if, then deploy) before it touches staging, whenever an infrastructure input changed since the last successful release: anything under `infra/` except Markdown, `.github/.env`, or `main-build-and-deploy.yml`. If it cannot tell (no successful release yet, an API or git error), it deploys: the deployment is idempotent. Use main-infra for a what-if, or to deploy without a release.
+
+**Check after the first release: does an infrastructure deployment restart the site?** Every infrastructure deployment writes the app settings of production and staging again, even unchanged. App Service restarts a site when its app settings change; whether it does so for an identical set is not verified. Run main-infra with `what_if_only` cleared and no change, then read the production container log (`az webapp log tail -g <rg> -n <app>`). If the container started again, every release that changes the infrastructure restarts production once (users are signed out, see Known limitations).
 
 **The images are not part of the infrastructure.** The release pipeline sets them. `deploy-infra.sh` reads the image each slot runs now and passes it back to Bicep, so an infrastructure deployment never changes it. A what-if for an infrastructure-only change shows no image change. On the very first deployment, the slots start on a placeholder image. It may fail its health check until the first release.
 
@@ -85,13 +92,16 @@ After this, every push to `main` that changes `infra/**.bicep` runs main-infra (
 **Actions → main-build-and-deploy → Run workflow** (or push to `main`). It:
 
 1. Publishes the WebUI and the MigrationService (`template-build.yml`, no secrets).
-2. Builds the image `sha-<commit>` and pushes it to ACR.
-3. Points the `staging` slot at it. The container runs the migrations, seeds an empty database, then starts the app. It waits until `/version.txt` shows the commit.
-4. Runs `infra/scripts/smoke-test.sh` against staging.
-5. Swaps staging into production. App Service warms the slot up on `/health` first.
-6. Runs the smoke test against production.
+2. Deploys the infrastructure, if its inputs changed (`infra/scripts/infra-changed.sh`, see above).
+3. Builds the image `sha-<commit>` and pushes it to ACR.
+4. Points the `staging` slot at it. The container runs the migrations, seeds an empty database, then starts the app. It waits until `/version.txt` shows the commit.
+5. Runs `infra/scripts/smoke-test.sh` against staging.
+6. Swaps staging into production. App Service warms the slot up on `/health` first.
+7. Runs the smoke test against production. If it fails, it swaps back once (`infra/scripts/swap-back.sh`), checks that production serves the previous commit on `/version.txt` and answers `/health`, and fails the run. The failed release stays in the staging slot for inspection.
 
-If a push changes both infrastructure and code, the release waits for main-infra on the same commit.
+**One at a time.** main-build-and-deploy and main-infra share the concurrency group `azure-production`, so an infrastructure deployment never overlaps a release, and a running release is never cancelled. GitHub keeps only one more run waiting in the group: when another run queues, the waiting one is cancelled.
+
+**Two quick merges.** Merge A while a release runs, then merge B: B's release cancels A's waiting release and releases B, which contains A. Nothing is lost: the infrastructure check compares with the last *successful* release, not with A, so A's infrastructure changes are deployed with B. Running main-infra by hand while a release runs and another waits cancels the waiting release in the same way: re-run it from the Actions tab.
 
 ## 4. Verify
 
@@ -122,11 +132,12 @@ The custom domain is a manual setting. Bicep does not manage it, so a redeploy d
 
 ## Rollback
 
-- **Fastest: swap back.** After a release, the previous version is still in the staging slot. Swap again:
+- **Automatic:** a release whose production smoke test fails swaps back by itself (see First release).
+- **Fastest by hand: swap back.** After a release, the previous version is still in the staging slot. Swap again:
   ```bash
   az webapp deployment slot swap -g Northwind365 -n app-northwind365-<suffix> --slot staging --target-slot production
   ```
-- **Any earlier release:** **Actions → main-build-and-deploy → Run workflow** with `image_tag` = `sha-<full commit sha>` (from the ACR or an old run). It skips the build and releases that image through staging, the smoke test and the swap.
+- **Any earlier release:** **Actions → main-build-and-deploy → Run workflow** with `image_tag` = `sha-<full commit sha>` (from the ACR or an old run). It skips the build and the infrastructure, and releases that image through staging, the smoke test and the swap. It works even when the last infrastructure deployment failed: the workflows find the resources by type, not from that deployment's outputs.
 - **Database:** migrations are not rolled back. A rollback image runs against the newer schema, so migrations must be backward compatible (see Known limitations). Azure SQL point-in-time restore is the last resort.
 
 ## Cost
@@ -146,7 +157,7 @@ To cut costs, lower `planSku` (slots need Standard or higher) or delete the reso
 - **The app identity is the admin of its SQL server.** That keeps the setup simple (no `CREATE USER` step), but the app has more rights than it needs.
 - **The demo data is public.** Anyone can register, and the documented demo logins can change data. Seeding refills an empty database only.
 - **Migrations must be backward compatible.** Staging and production share the production database. Staging runs the new migrations a few minutes before the swap, while production still runs the old code.
-- **Infrastructure and releases can race.** `deploy-infra.sh` reads the running images just before it deploys. A release that changes the staging image during an infrastructure deployment can be put back to the earlier image. The release's smoke test on production catches this. Re-run the release.
+- **Infrastructure deployments from a terminal are not serialised.** `deploy-infra.sh` reads the running images, then writes them back minutes later. In GitHub Actions it only runs in the `azure-production` group, so no release can change an image meanwhile. From a terminal nothing stops a release running at the same time. The script reads both images again after the deployment and fails if either changed, but it cannot see a release that changed an image which the deployment then wrote back to the old one, and the release's smoke tests do not catch that either when the overwrite comes after them. Do not run `deploy-infra.sh` (without `--what-if`) while a release runs; check the Actions tab first.
 
 ## Troubleshooting
 
@@ -162,7 +173,9 @@ To cut costs, lower `planSku` (slots need Standard or higher) or delete the reso
 | Container restarts; `/health` times out | Migrations or seeding take longer than `WEBSITES_CONTAINER_START_TIME_LIMIT` (600 s). | Read the container log (`az webapp log tail -g <rg> -n <app> --slot staging`). |
 | Swap fails on warm-up | The staging container does not answer `/health` with 200. | Fix staging first. The swap only happens after its smoke test passes. |
 | `/app/scalar/v1` or OpenAPI links point at the wrong path | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` or the `/app` path base. | Check the app settings in the portal match `modules/appSettings.bicep`. |
-| Wrong image after an infra deploy | The infra/release race above. | Re-run main-build-and-deploy. |
+| `deploy-infra.sh` fails with "image changed during the deployment" | Something changed a slot's image while the infrastructure deployed (see Known limitations). | Check which image each slot should run (`/version.txt`), then re-run main-build-and-deploy, or swap back. |
+| "Read the Azure resource names" fails with "Expected one … found 0" | The infrastructure does not exist (or was deleted) in `AZURE_RESOURCE_GROUP`. | Run main-infra (section 2). Any other error there is the `az` error printed above it: a login or role problem. |
+| A release ran but skipped "Deploy infrastructure" although `infra/` changed | Only Markdown changed, or the change was already in the last successful release. | Run main-infra by hand to deploy anyway. |
 
 **SQL admin sid.** Each SQL server's Entra admin is a user-assigned managed identity, and `main.bicep` puts the identity's principal (object) id in the admin's `sid`. Microsoft's doc [Create server with Microsoft Entra-only authentication enabled](https://learn.microsoft.com/azure/azure-sql/database/authentication-azure-ad-only-authentication-create-server) says "The sid is the Microsoft Entra Object ID for the user or group, and Application ID for applications" and "Managed identities and service principals are Applications", which points at the client id. Microsoft's own tooling uses the principal id: .NET Aspire's `Aspire.Hosting.Azure.Sql` (v17.0.0) sets `Sid = adminManagedIdentity.PrincipalId`, and so do the Azure Verified Module tests for `avm/res/sql/server`. We follow the tooling. If the first deployment shows the "Login failed" symptom above, switch `sqlAdminSidSource` to `clientId`.
 
