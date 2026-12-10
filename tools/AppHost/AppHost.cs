@@ -49,7 +49,11 @@ var api = builder
     .AddDotnetProject("api", "../../src/WebUI/WebUI.csproj")
     .WithExternalHttpEndpoints()
     .WithReference(db)
-    .WaitForCompletion(migrationService);
+    .WaitForCompletion(migrationService)
+    // Dashboard links: the marketing site is at the root, the app and its API under /app (SitePaths.App in WebUI)
+    .WithUrlForEndpoint("https", url => url.DisplayText = "Marketing site")
+    .WithUrlForEndpoint("https", _ => new() { Url = "/app/", DisplayText = "App" })
+    .WithUrlForEndpoint("https", _ => new() { Url = "/app/scalar/v1", DisplayText = "API reference" });
 
 // Configure Application Insights and Log Analytics only if in publish mode
 // When running locally, use Aspire Dashboard instead
