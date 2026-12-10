@@ -55,6 +55,7 @@ app
     .MapIdentityApi<ApplicationUser>();
 
 app.MapCategoryEndpoints();
+app.MapConfigEndpoints();
 app.MapCustomerEndpoints();
 app.MapOrderEndpoints();
 app.MapProductEndpoints();

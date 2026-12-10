@@ -48,6 +48,19 @@ public class AnonymousAccessTests(TestingDatabaseFixture fixture) : IntegrationT
     }
 
     [Fact]
+    public async Task Config_WithoutBearerToken_ShouldBeAllowed()
+    {
+        // Arrange
+        var client = GetAnonymousClient();
+
+        // Act
+        var response = await client.GetAsync("/api/config", CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task CreateProduct_WithoutBearerToken_ShouldReturnUnauthorizedAndNotStoreProduct()
     {
         // Arrange

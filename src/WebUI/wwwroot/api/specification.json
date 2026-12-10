@@ -404,6 +404,36 @@
         }
       }
     },
+    "/api/config": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "operationId": "GetConfig",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientConfigVm"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/customers": {
       "get": {
         "tags": [
@@ -998,6 +1028,19 @@
           },
           "name": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClientConfigVm": {
+        "required": [
+          "applicationInsightsConnectionString"
+        ],
+        "type": "object",
+        "properties": {
+          "applicationInsightsConnectionString": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -1681,6 +1724,9 @@
     },
     {
       "name": "categories"
+    },
+    {
+      "name": "config"
     },
     {
       "name": "customers"
