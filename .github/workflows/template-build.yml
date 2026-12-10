@@ -4,6 +4,10 @@ name: Template - build
 # artifacts/publish/ as one artifact. Download it with 'path: artifacts/publish' to get web/ and migrations/ back where
 # the Dockerfile expects them. Runs the checked-out code with no secrets and a read-only token, so it is safe for
 # untrusted pull request code.
+# Never restore a cache here (actions/cache, or 'cache:' on setup-node/setup-dotnet). Release images are built from this
+# workflow's output, and it also runs untrusted pull request code, possibly from a default-branch-scoped run (such as
+# issue_comment), where the built code can write Actions cache entries whatever the permissions say. A restored cache
+# would let that code poison a later release build.
 
 on:
   workflow_call:
