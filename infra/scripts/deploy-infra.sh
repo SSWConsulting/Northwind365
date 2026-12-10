@@ -10,7 +10,7 @@
 #
 # Needs: AZURE_RESOURCE_GROUP. Optional: DEPLOYMENT_NAME (default northwind365-main).
 set -euo pipefail
-# shellcheck source=infra/scripts/lib/common.sh
+# shellcheck source=lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 mode=create

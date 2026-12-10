@@ -11,7 +11,7 @@
 # Needs: AZURE_RESOURCE_GROUP, APP_SERVICE_NAME (azure-context.sh).
 # Optional: DEPLOY_TIMEOUT_SECONDS (default 900).
 set -euo pipefail
-# shellcheck source=infra/scripts/lib/common.sh
+# shellcheck source=lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 [ $# -eq 3 ] || fail "Usage: deploy-slot.sh <slot|production> <image-ref> <expected-version>"

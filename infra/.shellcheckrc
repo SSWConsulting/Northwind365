@@ -1,0 +1,3 @@
+# Lets shellcheck follow "source lib/common.sh" from any working directory, without -x.
+external-sources=true
+source-path=SCRIPTDIR

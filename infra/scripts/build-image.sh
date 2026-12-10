@@ -9,7 +9,7 @@
 #
 # Needs: ACR_NAME, ACR_LOGIN_SERVER (azure-context.sh), IMAGE_NAME (.github/.env), docker.
 set -euo pipefail
-# shellcheck source=infra/scripts/lib/common.sh
+# shellcheck source=lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 [ $# -eq 1 ] || fail "Usage: build-image.sh <tag>"
@@ -27,7 +27,9 @@ else
   [ -d "$repo_root/artifacts/publish/migrations" ] || fail "$repo_root/artifacts/publish/migrations is missing."
 
   log "Building $image"
-  docker build --platform linux/amd64 --tag "$image" "$repo_root" >&2
+  # No provenance or SBOM attestations: the image is then one plain manifest, not an index with
+  # untagged children, so the PR clean-up can delete untagged manifests safely.
+  docker build --platform linux/amd64 --provenance=false --sbom=false --tag "$image" "$repo_root" >&2
 
   log "Pushing $image"
   az acr login --name "$ACR_NAME" --only-show-errors >&2
