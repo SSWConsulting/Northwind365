@@ -209,6 +209,7 @@ At most **3** previews run at once (`MAX_PR_SLOTS` in `.github/.env`). A fourth 
 - Previews share the production plan: a busy or hostile preview takes CPU, memory and outbound connections (SNAT ports) from production.
 - Previews write to the same Application Insights as production.
 - Two PRs that deploy at the same moment can both pass the slot check, so the cap can be exceeded by one.
+- Previews do not share the release's concurrency group, so a preview deployment, a close job or the sweep can change a slot of the web app while a release swaps or deploys the infrastructure. App Service may then answer `409 Conflict` ("another operation is in progress"). The release swap, the swap back, the preview deployment (`pr-env-up.sh`) and the slot delete (`pr-env-down.sh`) retry when the error says so (`retry_on_conflict` in `scripts/lib/common.sh`: 5 attempts, waiting 20, 40, 60 and 80 seconds); every other error fails at once. **This is not verified against Azure:** we have not seen which operations App Service refuses while another runs, nor the exact wording of the error. On the first real runs where a preview and a release overlap, look in the logs for "Another operation on the site is in progress" (the retry fired) and for a failure whose error mentions a conflict or a lock but did not retry: add its wording to the pattern in `retry_on_conflict`.
 
 **Clean-up.**
 

@@ -32,7 +32,8 @@ if printf '%s\n' "$slots" | grep -qx "$slot"; then
 fi
 
 log "Deploying $slot (database northwind-pr-$pr) with $image"
-host=$(az deployment group create \
+# A release can be swapping or deploying the infrastructure of the same site: retry on a conflict.
+host=$(retry_on_conflict az deployment group create \
   --resource-group "$AZURE_RESOURCE_GROUP" \
   --name "pr-$pr-preview" \
   --template-file "$template" \

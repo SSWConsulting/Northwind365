@@ -23,7 +23,7 @@ all_tags=$(pr_image_tags)
 # The slot first, so nothing is connected to the database when it goes.
 if printf '%s\n' "$slots" | grep -qx "$slot"; then
   log "Deleting slot $slot"
-  az webapp deployment slot delete --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
+  retry_on_conflict az webapp deployment slot delete --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
     --slot "$slot" --only-show-errors --output none
 else
   log "No slot $slot"

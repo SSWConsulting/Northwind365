@@ -145,3 +145,32 @@ wait_for_version() {
   log "Timed out: https://$host/version.txt is '${actual:-unavailable}', not '$expected'."
   return 1
 }
+
+# Runs a command, and runs it again when App Service or ARM answers that another operation on the
+# same site is in progress (HTTP 409 Conflict). PR preview jobs and the daily sweep can touch slots
+# of the site while a release swaps or deploys the infrastructure. Any other error fails at once.
+# stdout passes through, so x=$(retry_on_conflict az ...) works; stderr is shown on every attempt.
+# Optional: RETRY_ATTEMPTS (default 5), RETRY_WAIT_SECONDS (default 20; the wait grows by it each
+# time: 20s, 40s, 60s, 80s).
+retry_on_conflict() {
+  local attempts=${RETRY_ATTEMPTS:-5} step=${RETRY_WAIT_SECONDS:-20} attempt=1 status err
+  err=$(mktemp)
+  while :; do
+    status=0
+    "$@" 2>"$err" || status=$?
+    cat "$err" >&2
+    if [ "$status" -eq 0 ]; then
+      rm -f "$err"
+      return 0
+    fi
+    # "409" only as a number of its own, not inside a correlation id.
+    if [ "$attempt" -ge "$attempts" ] \
+      || ! grep -qiE 'conflict|another operation is in progress|(^|[^0-9a-z])409([^0-9a-z]|$)' "$err"; then
+      rm -f "$err"
+      return "$status"
+    fi
+    log "::warning::Another operation on the site is in progress (attempt $attempt of $attempts); trying again in $((step * attempt))s."
+    sleep $((step * attempt))
+    attempt=$((attempt + 1))
+  done
+}

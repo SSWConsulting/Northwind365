@@ -17,7 +17,7 @@ timeout=${DEPLOY_TIMEOUT_SECONDS:-600}
 require_env AZURE_RESOURCE_GROUP APP_SERVICE_NAME APP_SERVICE_HOST_NAME
 
 log "Swapping staging and production back, so production runs $previous again"
-az webapp deployment slot swap --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
+retry_on_conflict az webapp deployment slot swap --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
   --slot staging --target-slot production --only-show-errors \
   || fail "The swap back failed. Production may still run the failed release: swap by hand (infra/README.md, Rollback)."
 
