@@ -1,4 +1,4 @@
-import { NgModule } from '@angular/core';
+import { ErrorHandler, NgModule, inject, provideAppInitializer } from '@angular/core';
 import { PlatformLocation } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
@@ -14,6 +14,8 @@ import { NavSideMenuComponent } from './nav-side-menu/nav-side-menu.component';
 import { CustomerDetailComponent } from './customer-detail/customer-detail.component';
 
 import { API_BASE_URL, Client } from './northwind-traders-api';
+
+import { TelemetryErrorHandler, TelemetryService } from './telemetry.service';
 
 import { CamelCaseToText } from '../pipes/camel-case-to-text';
 
@@ -58,7 +60,10 @@ export function apiBaseUrlFactory(platformLocation: PlatformLocation): string {
     // under the app's path base, and the AuthorizeInterceptor still treats it as same-origin.
     { provide: API_BASE_URL, useFactory: apiBaseUrlFactory, deps: [PlatformLocation] },
     Client,
-    provideHttpClient(withInterceptorsFromDi())
+    provideHttpClient(withInterceptorsFromDi()),
+    { provide: ErrorHandler, useClass: TelemetryErrorHandler },
+    // Starts browser telemetry after bootstrap without awaiting it, so a slow or failing config request cannot delay or break start-up
+    provideAppInitializer(() => { void inject(TelemetryService).start(); })
   ]
 })
 export class AppModule { }
