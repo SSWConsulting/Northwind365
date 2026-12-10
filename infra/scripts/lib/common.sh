@@ -82,6 +82,32 @@ EOF
   rm -rf "$dir"
 }
 
+# Names of the PR preview slots (pr-<n>), one per line.
+pr_slots() {
+  local name
+  az webapp deployment slot list --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
+    --query "[].name" --output tsv | while IFS= read -r name; do
+    # Some API versions return "<app>/<slot>"; keep the slot part.
+    name=${name##*/}
+    case "$name" in
+      pr-*[!0-9]* | pr-) ;;
+      pr-*) printf '%s\n' "$name" ;;
+    esac
+  done
+}
+
+# Names of the PR preview databases (northwind-pr-<n>) on the preview server, one per line.
+pr_databases() {
+  az sql db list --resource-group "$AZURE_RESOURCE_GROUP" --server "$PREVIEW_SQL_SERVER_NAME" \
+    --query "[].name" --output tsv | grep -E '^northwind-pr-[0-9]+$' || true
+}
+
+# Tags of IMAGE_NAME in the registry that belong to PR previews (pr-<n>-<sha7>), one per line.
+pr_image_tags() {
+  az acr repository show-tags --name "$ACR_NAME" --repository "$IMAGE_NAME" --output tsv 2>/dev/null \
+    | grep -E '^pr-[0-9]+-' || true
+}
+
 # Wait until https://<host>/version.txt is the expected version.
 # $1 host, $2 expected version, $3 timeout in seconds. Returns 1 on timeout.
 wait_for_version() {
