@@ -216,7 +216,7 @@ At most **3** previews run at once (`MAX_PR_SLOTS` in `.github/.env`). A fourth 
 **Clean-up.**
 
 - When a PR into `main` closes or merges, `pr-close-delete-env.yml` deletes its slot and database and removes its image tags. A PR retargeted away from `main` before it closes keeps its preview until the daily sweep: `pull_request_target` runs on the PR's base branch, and the `pr-preview` environment only accepts `main`, so the close job skips it. Run the workflow by hand (with the PR number) to remove such a preview at once, or the preview of an open PR.
-- Every night, `daily-pr-preview-cleanup.yml` (`infra/scripts/pr-env-sweep.sh`) catches anything left over. It removes previews of closed PRs, old image tags of open PRs, and untagged images over a day old (only when every manifest has a `mediaType`, so an index can be ruled out). One PR that fails to clean up does not stop the others; the run fails at the end if anything failed.
+- Every night, `daily-pr-preview-cleanup.yml` (`infra/scripts/pr-env-sweep.sh`) catches anything left over. It removes previews of closed PRs, old image tags of open PRs, and untagged images over a day old (only when every manifest has a `mediaType`, so an index can be ruled out, and at least one manifest shows a `sha-` release tag, so a listing that lost its tags cannot make every release image look untagged; before the first release it deletes no untagged image and warns). One PR that fails to clean up does not stop the others; the run fails at the end if anything failed.
 
 From a terminal (after `eval "$(infra/scripts/azure-context.sh)"` and loading `.github/.env`):
 

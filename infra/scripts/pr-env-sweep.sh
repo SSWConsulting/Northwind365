@@ -3,7 +3,9 @@
 # 1. Every PR that still has a pr-<n> slot, a northwind-pr-<n> database or a pr-<n>-* image tag
 #    is looked up on GitHub. If it is closed (or gone), pr-env-down.sh removes its preview.
 # 2. For open PRs, image tags other than the one the slot runs are removed once they are a day old.
-# 3. Manifests with no tag left are deleted once they are a day old.
+# 3. Manifests with no tag left are deleted once they are a day old, but only when the listing shows
+#    at least one release tag (sha-*): if the CLI ever stopped returning tags, every release image
+#    would look untagged, so in doubt nothing is deleted.
 # 4. Every database on the preview server other than master and northwind-pr-<n> is reported as an
 #    error and left alone: previews share one identity that is admin of that server, so a preview
 #    could create one, and nothing else would ever remove it.
@@ -122,6 +124,9 @@ if [ -n "$manifests" ]; then
     log "::warning::Some manifests of $IMAGE_NAME have no mediaType, so an index cannot be ruled out; not deleting untagged manifests."
   elif jq -e 'any(.[]; .mediaType | test("index|manifest\\.list"))' <<<"$manifests" >/dev/null; then
     log "::warning::$IMAGE_NAME has a multi-platform index; not deleting untagged manifests."
+  elif ! jq -e 'any(.[]; (.tags // []) | any(.[]; startswith("sha-")))' <<<"$manifests" >/dev/null; then
+    # Before the first release this skips the clean-up every night; that costs a little storage.
+    log "::warning::No manifest of $IMAGE_NAME shows a release tag (sha-*): either nothing has been released yet, or the listing no longer returns tags and every image would look untagged. Not deleting untagged manifests."
   else
     untagged=$(jq -r --argjson min "$min_age_seconds" \
       "$old_filter"' .[] | select(((.tags // []) | length) == 0 and age > $min) | .digest' <<<"$manifests")
