@@ -63,7 +63,7 @@
   <ItemGroup>
     <!-- The static marketing site served at the site root (Extensions/MarketingSiteExt.cs reads it from
          <output>/MarketingSite). Copied to build and publish output; referencing projects (integration tests) get it too. -->
-    <Content Include="..\MarketingSite\**\*" Exclude="..\MarketingSite\README.md"
+    <Content Include="..\MarketingSite\**\*" Exclude="..\MarketingSite\README.md;..\MarketingSite\**\.DS_Store"
              Link="MarketingSite\%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
