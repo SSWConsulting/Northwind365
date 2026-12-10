@@ -21,9 +21,12 @@
 #      credentials for the GitHub environments staging, production and pr-preview (no client secret).
 #   3. Gives the service principal, on the resource group only: Contributor, AcrPush, AcrDelete, and
 #      Role Based Access Control Administrator limited by a condition to assigning AcrPull to service principals.
-#   4. Creates the GitHub environments (deployments from main only), the secrets AZURE_CLIENT_ID,
-#      AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and the variables AZURE_RESOURCE_GROUP, AZURE_LOCATION,
-#      AZURE_DEPLOY_ENABLED=true.
+#   4. Creates the GitHub environments that do not exist yet (deployments from main only) and leaves
+#      existing ones as they are, apart from adding the main branch policy. Sets the secrets
+#      AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and the variables AZURE_RESOURCE_GROUP,
+#      AZURE_LOCATION. Creates AZURE_DEPLOY_ENABLED=false only if it does not exist: deployments stay
+#      off until you have reviewed and deployed the infrastructure (infra/README.md), and a re-run
+#      never changes the value you set.
 set -euo pipefail
 
 location=australiaeast
@@ -217,17 +220,37 @@ assign_role "Role Based Access Control Administrator" "$rbac_condition"
 
 # ---------------------------------------------------------------------------
 step "4. GitHub environments, secrets and variables on $repo"
+# Create an environment only when it is missing. A PUT on an existing environment with only
+# deployment_branch_policy could reset protection added later (required reviewers, a wait timer):
+# GitHub's docs do not say that omitted fields are kept.
 for env in $environments; do
-  gh api --method PUT "repos/$repo/environments/$env" --silent --input - <<'EOF'
+  if out=$(gh api "repos/$repo/environments/$env" --jq '.deployment_branch_policy | tojson' 2>&1); then
+    log "  Environment $env: exists; its protection rules are left as they are"
+    case "$out" in
+      *'"custom_branch_policies":true'*) custom=true ;;
+      *) custom=false ;;
+    esac
+  elif printf '%s' "$out" | grep -q 'HTTP 404'; then
+    gh api --method PUT "repos/$repo/environments/$env" --silent --input - <<'EOF'
 {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 EOF
+    log "  Environment $env: created"
+    custom=true
+  else
+    fail "Could not read the environment $env: $out"
+  fi
+  if [ "$custom" != true ]; then
+    log "  WARNING: environment $env does not limit deployments to selected branches (deployment_branch_policy: $out)."
+    log "           Set Deployment branches to 'Selected branches and tags' with only main (Settings > Environments > $env)."
+    continue
+  fi
   policies=$(gh api "repos/$repo/environments/$env/deployment-branch-policies" --jq '.branch_policies[] | "\(.type // "branch"):\(.name)"')
   if printf '%s\n' "$policies" | grep -qx 'branch:main'; then
-    log "  Environment $env: exists, deploys from main only"
+    log "  Environment $env: deploys from main only"
   else
     gh api --method POST "repos/$repo/environments/$env/deployment-branch-policies" \
       -f name=main -f type=branch --silent
-    log "  Environment $env: deploys from main only"
+    log "  Environment $env: now deploys from main"
   fi
   others=$(printf '%s\n' "$policies" | grep -vx 'branch:main' | grep . || true)
   [ -z "$others" ] || log "  WARNING: environment $env also allows: $others. Remove them unless you meant to."
@@ -238,8 +261,17 @@ gh secret set AZURE_TENANT_ID --repo "$repo" --body "$tenant_id"
 gh secret set AZURE_SUBSCRIPTION_ID --repo "$repo" --body "$subscription_id"
 gh variable set AZURE_RESOURCE_GROUP --repo "$repo" --body "$resource_group"
 gh variable set AZURE_LOCATION --repo "$repo" --body "$location"
-gh variable set AZURE_DEPLOY_ENABLED --repo "$repo" --body true
-log "  Secrets AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and variables AZURE_RESOURCE_GROUP, AZURE_LOCATION, AZURE_DEPLOY_ENABLED set"
+log "  Secrets AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and variables AZURE_RESOURCE_GROUP, AZURE_LOCATION set"
+
+# Never turn deployments on here: the infrastructure does not exist yet, or has not been reviewed.
+if out=$(gh api "repos/$repo/actions/variables/AZURE_DEPLOY_ENABLED" --jq .value 2>&1); then
+  log "  AZURE_DEPLOY_ENABLED exists ($out); left as it is"
+elif printf '%s' "$out" | grep -q 'HTTP 404'; then
+  gh variable set AZURE_DEPLOY_ENABLED --repo "$repo" --body false
+  log "  AZURE_DEPLOY_ENABLED created as false: deployments stay off until you turn them on"
+else
+  fail "Could not read the variable AZURE_DEPLOY_ENABLED: $out"
+fi
 
 # ---------------------------------------------------------------------------
 cat >&2 <<EOF
@@ -254,13 +286,13 @@ Done.
   Roles (resource group) Contributor, AcrPush, AcrDelete, RBAC Administrator (AcrPull to service principals only)
   GitHub            environments staging, production, pr-preview (main only); secrets and variables set
 
-Next steps (infra/README.md):
-  1. Run now, before anything else merges to main: Actions > main-infra > Run workflow, what_if_only = true.
-     Check the plan, then run it again with what_if_only = false.
-     (Until the infra exists, a release on main fails at "Read the Azure resource names".)
-  2. Actions > main-build-and-deploy > Run workflow (or push to main). It deploys to staging,
-     smoke-tests it, swaps to production and smoke-tests production.
-  3. Check https://<app>.azurewebsites.net, then move the custom domain (README, "Custom domain").
+Next steps (infra/README.md). Deployments stay off (AZURE_DEPLOY_ENABLED) until step 4.
+  1. Actions > main-infra > Run workflow, what_if_only = true. Read the plan in the log.
+  2. When the plan is right, run it again with what_if_only = false.
+  3. Recommended: add required reviewers to the production environment (Settings > Environments).
+  4. Turn deployments on: gh variable set AZURE_DEPLOY_ENABLED --repo $repo --body true
+  5. Actions > main-build-and-deploy > Run workflow: the first release.
+  6. Check https://<app>.azurewebsites.net, then move the custom domain (README, "Custom domain").
 
 To pause all deployments: gh variable set AZURE_DEPLOY_ENABLED --repo $repo --body false
 EOF
