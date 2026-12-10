@@ -72,19 +72,30 @@ public static class MarketingSiteExt
 
     /// <summary>
     /// Redirects <c>/app</c> to <c>/app/</c>, and a wrong-case path base such as <c>/APP/x</c> to <c>/app/x</c>,
-    /// keeping the query string. Runs after <c>UsePathBase(SitePaths.App)</c>.
+    /// keeping the query string and any outer path base (for example an IIS virtual application: <c>/vdir/APP</c>
+    /// to <c>/vdir/app/</c>). Runs after <c>UsePathBase(SitePaths.App)</c>.
     /// </summary>
     public static IApplicationBuilder UseAppCanonicalPath(this IApplicationBuilder app)
     {
         app.Use((context, next) =>
         {
             var request = context.Request;
-            var isCanonical = request.Path.HasValue && string.Equals(request.PathBase.Value, SitePaths.App, StringComparison.Ordinal);
+            var pathBase = request.PathBase.Value ?? string.Empty;
+
+            // UsePathBase appends the segment as the request spelled it to any outer path base, so only the end is ours.
+            // The leading '/' in SitePaths.App makes this a whole-segment match
+            var isCanonical = request.Path.HasValue && pathBase.EndsWith(SitePaths.App, StringComparison.Ordinal);
             if (isCanonical)
                 return next(context);
 
+            var outerPathBase = pathBase.EndsWith(SitePaths.App, StringComparison.OrdinalIgnoreCase)
+                ? pathBase[..^SitePaths.App.Length]
+                : pathBase;
             var path = request.Path.HasValue ? request.Path : new PathString("/");
-            var location = new PathString(SitePaths.App).Add(path).ToUriComponent() + request.QueryString.ToUriComponent();
+
+            // Always starts with a single '/' and a segment, never '//host', so it cannot redirect off the site
+            var location = new PathString(outerPathBase).Add(SitePaths.App).Add(path).ToUriComponent()
+                + request.QueryString.ToUriComponent();
 
             // 308 keeps the method and body, so a POST to /APP/api/... is not turned into a GET
             context.Response.Redirect(location, permanent: true, preserveMethod: true);
