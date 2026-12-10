@@ -30,3 +30,7 @@ updates:
     commit-message:
       prefix: "⬆️ Actions"
     rebase-strategy: auto
+    ignore:
+      # Pinned to a commit on main after v2.0.1: v2.0.1 has known bugs and the fixes are not tagged yet.
+      # Dependabot would "update" the pin to the older v2.0.1 tag. Bump it by hand when a fixed tag ships.
+      - dependency-name: "SSWConsulting/comment-command-gate"
