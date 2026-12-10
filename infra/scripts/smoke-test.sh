@@ -131,6 +131,7 @@ else
 fi
 
 expect_status /app/api/customers 401
+expect_status /app/api/orders 401
 
 fetch /app/openapi/v1.json
 if [[ "$status" != "200" ]]; then
