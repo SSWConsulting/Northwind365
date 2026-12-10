@@ -139,7 +139,7 @@ The custom domain is a manual setting. Bicep does not manage it, so a redeploy d
   ```bash
   az webapp deployment slot swap -g Northwind365 -n app-northwind365-<suffix> --slot staging --target-slot production
   ```
-- **Any earlier release:** **Actions → main-build-and-deploy → Run workflow** with `image_tag` = `sha-<full commit sha>` (from the ACR or an old run). It skips the build and the infrastructure, and releases that image through staging, the smoke test and the swap. It works even when the last infrastructure deployment failed: the workflows find the resources by type, not from that deployment's outputs.
+- **Any earlier release:** **Actions → main-build-and-deploy → Run workflow** with `image_tag` = `sha-<full commit sha>` (from the ACR or an old run). It skips the build and the infrastructure, and releases that image through staging, the smoke test and the swap. The commit must be in `main`'s history, or the run refuses it before it deploys anything. Both smoke tests are the commit's own `infra/scripts/smoke-test.sh` (`infra/scripts/rollback-smoke-test.sh` takes it from git), because an older release can rightly fail today's checks; a commit from before that script existed only gets a `/version.txt` and `/health` check, with a warning. It works even when the last infrastructure deployment failed: the workflows find the resources by type, not from that deployment's outputs.
 - **Database:** migrations are not rolled back. A rollback image runs against the newer schema, so migrations must be backward compatible (see Known limitations). Azure SQL point-in-time restore is the last resort.
 
 ## Cost

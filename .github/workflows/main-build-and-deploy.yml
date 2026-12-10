@@ -141,12 +141,15 @@ jobs:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       ROLLBACK_TAG: ${{ inputs.image_tag }}
       COMMIT_SHA: ${{ github.sha }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       DEPLOY_TIMEOUT_SECONDS: 900
       SMOKE_TIMEOUT_SECONDS: 600
     steps:
+      # A rollback needs the default branch's history: its smoke test is the target commit's.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.image_tag != '' && '0' || '1' }}
 
       - name: Load .github/.env
         run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
@@ -167,6 +170,14 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#sha-}" >> "$GITHUB_OUTPUT"
+
+      # Before anything is deployed: a rollback runs the target commit's smoke test with Azure
+      # credentials, so that commit must have been merged into the default branch.
+      - name: Check the rollback target is in the default branch
+        if: env.ROLLBACK_TAG != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: infra/scripts/rollback-smoke-test.sh check "$VERSION"
 
       - name: Download the build
         if: env.ROLLBACK_TAG == ''
@@ -212,11 +223,17 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: infra/scripts/deploy-slot.sh staging "$IMAGE" "$VERSION"
 
+      # A rollback runs the smoke test of the commit it rolls back to.
       - name: Smoke test staging
         env:
           URL: ${{ steps.deploy.outputs.url }}
           VERSION: ${{ steps.version.outputs.version }}
-        run: infra/scripts/smoke-test.sh "$URL" "$VERSION"
+        run: |
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            infra/scripts/rollback-smoke-test.sh run "$VERSION" "$URL"
+          else
+            infra/scripts/smoke-test.sh "$URL" "$VERSION"
+          fi
 
       - name: Staging container logs
         if: failure() && env.APP_SERVICE_NAME != ''
@@ -243,13 +260,16 @@ jobs:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       ROLLBACK_TAG: ${{ inputs.image_tag }}
       COMMIT_SHA: ${{ github.sha }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       VERSION: ${{ needs.deploy-staging.outputs.version }}
       DEPLOY_TIMEOUT_SECONDS: 600
       SMOKE_TIMEOUT_SECONDS: 600
     steps:
+      # A rollback needs the default branch's history: its smoke test is the target commit's.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.image_tag != '' && '0' || '1' }}
 
       - name: Load .github/.env
         run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
@@ -290,6 +310,7 @@ jobs:
       # App Service warms staging up on /health (WEBSITE_SWAP_WARMUP_PING_PATH) before it swaps.
       # A PR preview job or the sweep may be changing a slot of the same site: retry on a conflict.
       - name: Swap
+        id: swap
         run: |
           set -euo pipefail
           source infra/scripts/lib/common.sh
@@ -300,11 +321,17 @@ jobs:
         id: url
         run: echo "url=https://$APP_SERVICE_HOST_NAME" >> "$GITHUB_OUTPUT"
 
+      # A rollback runs the smoke test of the commit it rolls back to.
       - name: Smoke test production
         id: smoke
         env:
           URL: ${{ steps.url.outputs.url }}
-        run: infra/scripts/smoke-test.sh "$URL" "$VERSION"
+        run: |
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            infra/scripts/rollback-smoke-test.sh run "$VERSION" "$URL"
+          else
+            infra/scripts/smoke-test.sh "$URL" "$VERSION"
+          fi
 
       # Once, in this job only: nothing here starts another run, so a rollback cannot loop.
       - name: Swap back
