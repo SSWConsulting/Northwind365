@@ -54,8 +54,8 @@ The container runs on Azure App Service: one Linux web app with a `staging` slot
 
 - A push to `main` runs `main-build-and-deploy.yml`: build, image `sha-<commit>`, staging, smoke test, swap, smoke test production. It deploys `infra/main.bicep` first when infra files changed. Staging and production share one database, so the staging start migrates production's database: keep migrations backward compatible.
 - A `/deploy` comment on a PR (people with write access, branches in this repository only) runs `pr-deploy-command.yml`: the PR's code is built in a job with no secrets, then a job that runs only default-branch code packages and deploys it to a `pr-<n>` slot with its own database. Closing the PR removes the preview.
-- The deploy workflows do nothing until the repository variable `AZURE_DEPLOY_ENABLED` is `true` (set after the bootstrap and the first infrastructure deployment).
-- Keep logic in `infra/scripts/*.sh`, not in workflow YAML; pass event values to scripts through `env:`, never `${{ }}` inside `run:`; pin actions to full commit SHAs; never restore an Actions cache in `template-build.yml` or any job on the release path.
+- The release, PR preview and clean-up workflows (`main-build-and-deploy`, `pr-deploy-command`, `pr-close-delete-env`, `daily-pr-preview-cleanup`) do nothing until the repository variable `AZURE_DEPLOY_ENABLED` is `true` (set after the bootstrap and the first infrastructure deployment). `main-infra` is the exception: it only runs by hand and ignores the variable, because the first infrastructure deployment happens before the variable is set, so do not add the check to it.
+- Keep logic in `infra/scripts/*.sh`, not in workflow YAML; pass event values to scripts through `env:`, never `${{ }}` inside `run:`; pin actions to full commit SHAs in the deployment workflows and in every job added to `build-and-test.yml` (its older jobs and `codeql.yml` still use version tags); never restore an Actions cache in `template-build.yml` or any job on the release path.
 
 ## Site layout: marketing site at `/`, application under `/app`
 
