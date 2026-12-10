@@ -1,0 +1,38 @@
+name: Infra check
+
+# Builds and lints the Bicep templates on PRs that touch infra/. No Azure login: the repo is
+# public and PRs can come from forks.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/pr-main-infra-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bicep:
+    name: Bicep build and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Bicep
+        run: az bicep install
+
+      - name: Build and lint
+        run: |
+          set -euo pipefail
+          az bicep version
+          for file in infra/main.bicep infra/create-pr-environment.bicep; do
+            echo "::group::$file"
+            az bicep build --file "$file" --stdout > /dev/null
+            az bicep lint --file "$file"
+            echo "::endgroup::"
+          done

@@ -1,0 +1,60 @@
+name: main-infra
+
+# Deploys infra/main.bicep (deployment northwind365-main): what-if first, then create.
+# The release pipeline (main-build-and-deploy) owns the images; deploy-infra.sh keeps them as they are.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**.bicep"
+      - "infra/bicepconfig.json"
+      - "infra/scripts/deploy-infra.sh"
+      - ".github/workflows/main-infra.yml"
+  workflow_dispatch:
+    inputs:
+      what_if_only:
+        description: Only show what would change
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: infra
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy infrastructure
+    if: vars.AZURE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      WHAT_IF_ONLY: ${{ inputs.what_if_only == true }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Load .github/.env
+        run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if
+        run: infra/scripts/deploy-infra.sh --what-if
+
+      - name: Deploy
+        if: env.WHAT_IF_ONLY != 'true'
+        run: infra/scripts/deploy-infra.sh

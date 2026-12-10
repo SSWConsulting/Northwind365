@@ -1,0 +1,217 @@
+name: main-build-and-deploy
+
+# Release: build -> image -> staging slot -> smoke test -> swap -> smoke test production.
+# Rollback: run it by hand with image_tag set to an earlier sha-<commit> tag. That skips the build
+# and releases the existing image through staging and the swap in the same way.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Rollback: an existing image tag to release (sha-<full commit sha>). Empty builds this commit."
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    if: vars.AZURE_DEPLOY_ENABLED == 'true' && inputs.image_tag == ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/template-build.yml
+    with:
+      artifact_name: publish
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: build
+    # Runs after a build, or without one for a rollback.
+    if: >-
+      !cancelled() && vars.AZURE_DEPLOY_ENABLED == 'true' &&
+      (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.image_tag != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: staging
+      url: ${{ steps.deploy.outputs.url }}
+    permissions:
+      id-token: write
+      contents: read
+      actions: read
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+      version: ${{ steps.version.outputs.version }}
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      ROLLBACK_TAG: ${{ inputs.image_tag }}
+      COMMIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Load .github/.env
+        run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
+
+      - name: Work out the version
+        id: version
+        run: |
+          set -euo pipefail
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            if [[ ! "$ROLLBACK_TAG" =~ ^sha-[0-9a-f]{40}$ ]]; then
+              echo "::error::image_tag must be sha-<full 40-character commit sha>, got '$ROLLBACK_TAG'."
+              exit 1
+            fi
+            tag=$ROLLBACK_TAG
+            echo "Rolling back to $tag"
+          else
+            tag="sha-$COMMIT_SHA"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#sha-}" >> "$GITHUB_OUTPUT"
+
+      - name: Download the build
+        if: env.ROLLBACK_TAG == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: publish
+          path: artifacts/publish
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read the Azure resource names
+        run: infra/scripts/azure-context.sh
+
+      # A push that changes infra and code starts main-infra too. Let it finish first, so the
+      # new image never runs against the old infrastructure (app settings, database).
+      - name: Wait for main-infra on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 45 * 60))
+          while :; do
+            running=$(gh run list --repo "$REPO" --workflow main-infra.yml --commit "$COMMIT_SHA" \
+              --json status --jq '[.[] | select(.status != "completed")] | length')
+            [ "$running" -eq 0 ] && break
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::main-infra is still running on $COMMIT_SHA after 45 minutes."
+              exit 1
+            fi
+            echo "main-infra is running on this commit; waiting"
+            sleep 30
+          done
+          failed=$(gh run list --repo "$REPO" --workflow main-infra.yml --commit "$COMMIT_SHA" \
+            --json conclusion --jq '[.[] | select(.conclusion == "failure")] | length')
+          if [ "$failed" -gt 0 ]; then
+            echo "::error::main-infra failed on $COMMIT_SHA. Fix the infrastructure first, then re-run this workflow."
+            exit 1
+          fi
+
+      - name: Build and push the image
+        id: image
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            az acr repository show --name "$ACR_NAME" --image "$IMAGE_NAME:$TAG" --output none \
+              || { echo "::error::$IMAGE_NAME:$TAG is not in $ACR_NAME."; exit 1; }
+            echo "image=$ACR_LOGIN_SERVER/$IMAGE_NAME:$TAG" >> "$GITHUB_OUTPUT"
+          else
+            infra/scripts/build-image.sh "$TAG"
+          fi
+
+      - name: Deploy to the staging slot
+        id: deploy
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: infra/scripts/deploy-slot.sh staging "$IMAGE" "$VERSION"
+
+      - name: Smoke test staging
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: infra/scripts/smoke-test.sh "$URL" "$VERSION"
+
+      - name: Staging container logs
+        if: failure() && env.APP_SERVICE_NAME != ''
+        run: |
+          set -euo pipefail
+          source infra/scripts/lib/common.sh
+          print_container_logs staging
+
+  swap:
+    name: Swap staging into production
+    needs: deploy-staging
+    if: ${{ !cancelled() && needs.deploy-staging.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ steps.url.outputs.url }}
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      VERSION: ${{ needs.deploy-staging.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Load .github/.env
+        run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read the Azure resource names
+        run: infra/scripts/azure-context.sh
+
+      # App Service warms staging up on /health (WEBSITE_SWAP_WARMUP_PING_PATH) before it swaps.
+      - name: Swap
+        run: |
+          az webapp deployment slot swap --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
+            --slot staging --target-slot production --only-show-errors
+
+      - name: Production URL
+        id: url
+        run: echo "url=https://$APP_SERVICE_HOST_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test production
+        env:
+          URL: ${{ steps.url.outputs.url }}
+        run: infra/scripts/smoke-test.sh "$URL" "$VERSION"
+
+      - name: Production container logs
+        if: failure() && env.APP_SERVICE_NAME != ''
+        run: |
+          set -euo pipefail
+          source infra/scripts/lib/common.sh
+          print_container_logs production
+          echo "::error::Production may be unhealthy. The previous release is now in the staging slot: swap back with 'az webapp deployment slot swap -g $AZURE_RESOURCE_GROUP -n $APP_SERVICE_NAME --slot staging --target-slot production' (see infra/README.md, Rollback)."
