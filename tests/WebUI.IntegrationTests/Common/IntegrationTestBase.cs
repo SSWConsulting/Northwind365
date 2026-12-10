@@ -57,6 +57,11 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     protected HttpClient GetAnonymousClient() => _fixture.CreateAnonymousClient();
 
     /// <summary>
+    /// Client for the whole site with no /app prefix and no automatic redirects.
+    /// </summary>
+    protected HttpClient GetSiteClient() => _fixture.CreateSiteClient();
+
+    /// <summary>
     /// Registers and logs in a user, then returns a client that sends the bearer token.
     /// </summary>
     protected Task<HttpClient> GetAuthenticatedClientAsync() =>
