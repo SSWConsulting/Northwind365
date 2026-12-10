@@ -48,10 +48,11 @@ else
   log "No web app yet: the slots start on the placeholder image until the first release."
 fi
 
+# Only pass the images that exist; an empty one falls back to the Bicep default (placeholder).
+# Positional parameters rather than an array, so an empty list is fine under bash 3.2 and set -u.
+set -- --resource-group "$AZURE_RESOURCE_GROUP" --name "$deployment" --template-file "$template" --only-show-errors
+if [ -n "$site_image" ]; then set -- "$@" --parameters siteLinuxFxVersion="$site_image"; fi
+if [ -n "$staging_image" ]; then set -- "$@" --parameters stagingLinuxFxVersion="$staging_image"; fi
+
 log "az deployment group $mode --name $deployment"
-az deployment group "$mode" \
-  --resource-group "$AZURE_RESOURCE_GROUP" \
-  --name "$deployment" \
-  --template-file "$template" \
-  --parameters siteLinuxFxVersion="$site_image" stagingLinuxFxVersion="$staging_image" \
-  --only-show-errors
+az deployment group "$mode" "$@"
