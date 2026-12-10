@@ -1,0 +1,50 @@
+name: daily-pr-preview-cleanup
+
+# Removes PR previews whose PR is closed (in case pr-close-delete-env missed one), old image tags
+# of open PRs, and untagged images. See infra/scripts/pr-env-sweep.sh.
+
+on:
+  schedule:
+    - cron: "17 17 * * *" # 03:17 or 04:17 in Sydney
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pr-preview-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Sweep PR previews
+    if: vars.AZURE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: pr-preview
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: read
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Load .github/.env
+        run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read the Azure resource names
+        run: infra/scripts/azure-context.sh
+
+      - name: Sweep
+        run: infra/scripts/pr-env-sweep.sh
