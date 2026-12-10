@@ -1,0 +1,318 @@
+name: pr-deploy-command
+
+# "/deploy" on a PR deploys it to its own preview: slot pr-<n> with database northwind-pr-<n>.
+# "/deploy <sha>" also checks the PR head is that commit (7 or more hex characters).
+#
+# The jobs split trust:
+#   validate  gate: commenter has write access, PR is open and from a branch in this repo.
+#   build     the only job that runs PR code. No secrets, read-only token.
+#   deploy    trusted: default-branch scripts and Dockerfile, the PR build is only data.
+#             Reads the PR again, then Azure login, image, Bicep, smoke test, comment.
+#
+# Caches: the build job runs PR code for an issue_comment event, so its cache scope is the default
+# branch, and that code can get the runtime token and write Actions cache entries whatever this
+# workflow says. So never restore an Actions cache in template-build.yml or in any job on the
+# release path (main-build-and-deploy). build-and-test.yml's NuGet cache holds no secrets, but a
+# /deploy build could poison it.
+#
+# issue_comment runs do not show in the PR's checks, so results are posted as comments.
+# There is no workflow-level concurrency: a stray comment must not cancel a deploy. The deploy
+# job queues per PR instead.
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number
+        type: number
+        required: true
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Validate
+    # A cheap filter so other comments start no job: "/deploy", "/deploy <sha>", or "/deploy" on the
+    # first line of a longer comment (LF or CRLF). Expressions have no "\n" escape, hence fromJSON.
+    # startsWith and == ignore case; the gate below is the real check.
+    if: >-
+      vars.AZURE_DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.issue.pull_request &&
+        (github.event.comment.body == '/deploy' ||
+         startsWith(github.event.comment.body, '/deploy ') ||
+         startsWith(github.event.comment.body, format('/deploy{0}', fromJSON('"\n"'))) ||
+         startsWith(github.event.comment.body, format('/deploy{0}', fromJSON('"\r"'))))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    outputs:
+      pr_number: ${{ steps.resolve.outputs.pr_number }}
+      head_sha: ${{ steps.resolve.outputs.head_sha }}
+    steps:
+      - name: Gate the command
+        id: gate
+        if: github.event_name == 'issue_comment'
+        uses: SSWConsulting/comment-command-gate@5609a51660d57b4d27d5fe998fb7a7530337ea44 # main after v2.0.1 (untagged fixes)
+        with:
+          token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          issue_number: ${{ github.event.issue.number }}
+          comment_id: ${{ github.event.comment.id }}
+          comment_body: ${{ github.event.comment.body }}
+          commenter: ${{ github.event.comment.user.login }}
+          command: /deploy
+          min_role: write
+          require_same_repo_branch: "true"
+          deny_message: "🛑 Sorry @{commenter} - `{command}` needs {role} access to this repo. Ask a maintainer to run it."
+          # The gate fills {reason} (at this commit: a fork, or a deleted fork). Keep the text true
+          # for any reason a later gate version may add.
+          refuse_message: "🛑 Sorry @{commenter} - `{command}` can't run on this PR because {reason}. PR previews only run for open PRs from a branch in this repo into the default branch."
+
+      - name: Resolve the PR and its head commit
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          COMMENT_PR: ${{ github.event.issue.number }}
+          DISPATCH_PR: ${{ inputs.pr_number }}
+          GATE_HEAD_SHA: ${{ steps.gate.outputs.head_sha }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          refuse() {
+            echo "::error::$1"
+            if [ "$EVENT_NAME" = "issue_comment" ]; then
+              gh api "repos/$REPO/issues/$pr/comments" -f body="🛑 $1" --silent || true
+              echo "commented=true" >> "$GITHUB_OUTPUT"
+            fi
+            exit 1
+          }
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            pr=$DISPATCH_PR
+          else
+            pr=$COMMENT_PR
+          fi
+          [[ "$pr" =~ ^[1-9][0-9]*$ ]] || { echo "::error::'$pr' is not a PR number."; exit 1; }
+
+          # The gate already checked a commented PR; check it again here for both events.
+          info=$(gh api "repos/$REPO/pulls/$pr" \
+            --jq '[.state, .head.sha, (.head.repo.full_name // ""), .base.ref] | @tsv')
+          IFS=$'\t' read -r state head_sha head_repo base_ref <<< "$info"
+          [ "$state" = "open" ] || refuse "PR #$pr is $state, so it can't be deployed."
+          [ "$head_repo" = "$REPO" ] || refuse "PR #$pr is not from a branch in $REPO, so it can't be deployed."
+          [ "$base_ref" = "$DEFAULT_BRANCH" ] || refuse "PR #$pr targets \`$base_ref\`. PR previews are only for PRs into \`$DEFAULT_BRANCH\`."
+
+          # Build the commit the gate saw, so a push after the comment can't change what is built.
+          if [ -n "${GATE_HEAD_SHA:-}" ]; then
+            head_sha=$GATE_HEAD_SHA
+          fi
+          [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Unexpected head SHA '$head_sha'."; exit 1; }
+
+          # Optional pin: "/deploy <sha>" must name the PR head.
+          if [ "$EVENT_NAME" = "issue_comment" ]; then
+            first_line=$(printf '%s\n' "$COMMENT_BODY" | head -n 1)
+            first_line=${first_line%$'\r'}  # a CRLF comment body
+            read -r _ pin _ <<< "$first_line" || true
+            if [ -n "${pin:-}" ]; then
+              pin=$(printf '%s' "$pin" | tr '[:upper:]' '[:lower:]')
+              [[ "$pin" =~ ^[0-9a-f]{7,40}$ ]] \
+                || refuse "\`/deploy\` takes an optional commit SHA (7 or more hex characters). Use \`/deploy\` or \`/deploy ${head_sha:0:7}\`."
+              [[ "$head_sha" == "$pin"* ]] \
+                || refuse "The PR head is now \`${head_sha:0:7}\`, not \`$pin\`. Check the new commits, then comment \`/deploy ${head_sha:0:7}\`."
+            fi
+          fi
+
+          echo "pr_number=$pr" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying PR #$pr at $head_sha"
+
+      # The gate posts its own message when it refuses. Anything else that stops this job
+      # (an API error, say) would otherwise leave the commenter with no answer.
+      - name: Tell the PR that validation failed
+        if: >-
+          failure() && github.event_name == 'issue_comment' &&
+          steps.gate.outcome == 'success' && steps.resolve.outputs.commented != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$REPO/issues/$PR/comments" --silent \
+            -f body="❌ \`/deploy\` could not start. See the [workflow run]($RUN_URL)."
+
+  # Runs PR code. No secrets and a read-only token, but it can write Actions cache entries (see the top).
+  build:
+    name: Build PR
+    needs: validate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/template-build.yml
+    with:
+      ref: ${{ needs.validate.outputs.head_sha }}
+      artifact_name: publish-pr-${{ needs.validate.outputs.pr_number }}
+
+  deploy:
+    name: Deploy preview
+    needs: [validate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: pr-preview
+      url: ${{ steps.up.outputs.url }}
+    concurrency:
+      group: pr-preview-${{ needs.validate.outputs.pr_number }}
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+      issues: write
+      pull-requests: write
+    outputs:
+      commented: ${{ steps.no-slot.outputs.commented }}
+    # Every step after "Check the PR again" runs only while it says proceed. A PR that closed during
+    # the build is torn down here and the job succeeds; a PR whose head moved on gets a comment.
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      PR_NUMBER: ${{ needs.validate.outputs.pr_number }}
+      HEAD_SHA: ${{ needs.validate.outputs.head_sha }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      # The default branch: its scripts and Dockerfile. Never the PR's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The PR's build output. Only copied into the image; nothing in it runs here.
+      - name: Download the PR build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: publish-pr-${{ needs.validate.outputs.pr_number }}
+          path: artifacts/publish
+
+      - name: Load .github/.env
+        run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read the Azure resource names
+        run: infra/scripts/azure-context.sh
+
+      # The build took minutes: the PR may have closed (its close job then found nothing to delete),
+      # or a newer commit may be the head now.
+      - name: Check the PR again
+        id: recheck
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: infra/scripts/pr-recheck.sh "$PR_NUMBER" "$HEAD_SHA" before-deploy
+
+      - name: Check there is a free preview slot
+        id: cap
+        if: steps.recheck.outputs.proceed == 'true'
+        run: infra/scripts/pr-slot-cap.sh "$PR_NUMBER"
+
+      # Only for a real full cap. Any other failure of the check goes to notify-failure.
+      - name: Say there is no free slot
+        id: no-slot
+        if: failure() && steps.cap.outputs.full == 'true'
+        env:
+          SLOTS: ${{ steps.cap.outputs.slots }}
+        run: |
+          gh api "repos/$REPO/issues/$PR_NUMBER/comments" --silent -f body="⏸️ No PR preview slot is free (the limit is $MAX_PR_SLOTS; in use: ${SLOTS:-unknown}). Previews are deleted when their PR closes. Try \`/deploy\` again after one closes."
+          echo "commented=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the image
+        id: image
+        if: steps.recheck.outputs.proceed == 'true'
+        run: infra/scripts/build-image.sh "pr-$PR_NUMBER-${HEAD_SHA:0:7}"
+
+      - name: Deploy the preview
+        id: up
+        if: steps.recheck.outputs.proceed == 'true'
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: infra/scripts/pr-env-up.sh "$PR_NUMBER" "$IMAGE" "$HEAD_SHA"
+
+      - name: Smoke test
+        if: steps.recheck.outputs.proceed == 'true'
+        env:
+          URL: ${{ steps.up.outputs.url }}
+        run: infra/scripts/smoke-test.sh "$URL" "$HEAD_SHA"
+
+      # A PR that closed while this deployed is torn down now, not by the daily sweep.
+      - name: Check the PR again before saying it is ready
+        id: recheck-ready
+        if: steps.recheck.outputs.proceed == 'true'
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: infra/scripts/pr-recheck.sh "$PR_NUMBER" "$HEAD_SHA" before-comment
+
+      - name: Comment the preview URL
+        if: steps.recheck-ready.outputs.proceed == 'true'
+        env:
+          URL: ${{ steps.up.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body=$(cat <<EOF
+          🚀 PR preview of \`${HEAD_SHA:0:7}\` is ready: $URL
+
+          - App: $URL/app/
+          - API reference: $URL/app/scalar/v1
+          - Log in as a seeded employee: \`<firstname>.<lastname>@northwind\`, password \`Northwind1!\` (the names are random; or register a new account).
+
+          It has its own database, seeded with demo data. It is deleted when this PR closes. [Workflow run]($RUN_URL)
+          EOF
+          )
+          gh api "repos/$REPO/issues/$PR_NUMBER/comments" --silent -f body="$body"
+
+      - name: Preview container logs
+        if: failure() && steps.up.outcome != 'skipped' && env.APP_SERVICE_NAME != ''
+        run: |
+          set -euo pipefail
+          source infra/scripts/lib/common.sh
+          print_container_logs "pr-$PR_NUMBER"
+
+  notify-failure:
+    name: Report failure
+    needs: [validate, build, deploy]
+    # Not when the deploy job already explained itself (no free slot).
+    if: >-
+      always() && needs.validate.result == 'success' && contains(needs.*.result, 'failure') &&
+      needs.deploy.outputs.commented != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Comment on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.validate.outputs.pr_number }}
+          HEAD_SHA: ${{ needs.validate.outputs.head_sha }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$BUILD_RESULT" = "failure" ]; then
+            what="The build of \`${HEAD_SHA:0:7}\` failed"
+          else
+            what="Deploying \`${HEAD_SHA:0:7}\` failed"
+          fi
+          gh api "repos/$REPO/issues/$PR_NUMBER/comments" --silent \
+            -f body="❌ $what. See the [workflow run]($RUN_URL) for the log. Comment \`/deploy\` to try again."

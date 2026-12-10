@@ -14,6 +14,16 @@ public abstract class DbContextInitializerBase<T> where T : DbContext
         DbContext = dbContext;
     }
 
+    /// <summary>
+    /// Whether the database exists. Never creates it.
+    /// </summary>
+    public async Task<bool> ExistsAsync(CancellationToken cancellationToken)
+    {
+        var dbCreator = DbContext.GetService<IRelationalDatabaseCreator>();
+        var strategy = DbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(() => dbCreator.ExistsAsync(cancellationToken));
+    }
+
     public async Task EnsureDatabaseAsync(CancellationToken cancellationToken)
     {
         var dbCreator = DbContext.GetService<IRelationalDatabaseCreator>();

@@ -43,4 +43,106 @@ jobs:
     - name: Output job summary
       if: success() || failure()
       run: |
-        cat test-summary.md >> $GITHUB_STEP_SUMMARY
+        cat test-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+  container-publish:
+    name: Publish for the container
+    permissions:
+      contents: read
+    uses: ./.github/workflows/template-build.yml
+    with:
+      artifact_name: publish
+
+  container-smoke:
+    name: Container smoke test
+    needs: container-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      COMPOSE_FILE: docker/compose.smoke.yml
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the publish output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: publish
+          path: artifacts/publish
+
+      - name: Build the image and start SQL Server and the app
+        # --wait returns once SQL Server is healthy and the app container is running; the app then migrates and seeds
+        # before it listens, which the smoke test waits for
+        run: docker compose up --detach --build --wait
+
+      - name: Smoke test
+        # Same checkout as the publish job, so the commit that publish.sh wrote to version.txt
+        run: infra/scripts/smoke-test.sh http://localhost:8080 "$(git rev-parse HEAD)"
+
+      - name: Count the seeded rows
+        id: seeded
+        run: |
+          echo "products=$(docker/smoke-row-counts.sh products)" >> "$GITHUB_OUTPUT"
+          echo "rows=$(docker/smoke-row-counts.sh tables)" >> "$GITHUB_OUTPUT"
+
+      - name: Restart the app container
+        # Runs the entrypoint again: the migrations are already applied and the seeder must skip every table
+        run: docker compose restart app
+
+      - name: Smoke test after the restart
+        run: infra/scripts/smoke-test.sh http://localhost:8080 "$(git rev-parse HEAD)"
+
+      - name: Check the restart did not seed again
+        env:
+          PRODUCTS_BEFORE: ${{ steps.seeded.outputs.products }}
+          ROWS_BEFORE: ${{ steps.seeded.outputs.rows }}
+        run: |
+          products="$(docker/smoke-row-counts.sh products)"
+          rows="$(docker/smoke-row-counts.sh tables)"
+          echo "Products from the API: before $PRODUCTS_BEFORE, after $products"
+          echo "Rows per table: before $ROWS_BEFORE, after $rows"
+          if [[ -z "$PRODUCTS_BEFORE" || "$products" != "$PRODUCTS_BEFORE" || -z "$ROWS_BEFORE" || "$rows" != "$ROWS_BEFORE" ]]; then
+            echo "::error::Row counts changed after the restart: the seed ran again"
+            exit 1
+          fi
+
+      - name: Show the container logs
+        if: failure()
+        run: docker compose logs --no-color --timestamps
+
+      - name: Stop the containers
+        if: always()
+        run: docker compose down --volumes
+
+  lint:
+    name: Lint workflows and scripts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      # SHA-256 of actionlint_1.7.12_linux_amd64.tar.gz, as listed in the release's checksums file
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --silent --show-error --fail --location --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar --extract --gzip --file "$RUNNER_TEMP/$archive" --directory "$RUNNER_TEMP" actionlint
+
+      - name: actionlint
+        # Also runs shellcheck (preinstalled on the runner) over each run: script
+        run: '"$RUNNER_TEMP/actionlint" -color .github/workflows/*.yml'
+
+      - name: shellcheck
+        run: shellcheck --version && shellcheck infra/scripts/*.sh infra/scripts/lib/*.sh infra/bootstrap/*.sh docker/*.sh

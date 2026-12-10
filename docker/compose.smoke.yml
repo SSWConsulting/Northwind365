@@ -1,0 +1,42 @@
+# Container smoke test: SQL Server plus the app image built from the root Dockerfile.
+# Run infra/scripts/publish.sh first (the image copies its output), then from the repository root:
+#   docker compose -f docker/compose.smoke.yml up -d --build --wait
+#   infra/scripts/smoke-test.sh http://localhost:8080
+#   docker compose -f docker/compose.smoke.yml down --volumes
+# The SA password is a throwaway value for this local, short-lived database; set SMOKE_SQL_PASSWORD to override it
+# (at least 8 characters from three of: upper case, lower case, digits, symbols; no ';' or quotes).
+name: northwind-smoke
+
+services:
+  sql:
+    # The image the Aspire AppHost and the integration tests use
+    image: mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SMOKE_SQL_PASSWORD:-Smoke_test_only_1}
+    healthcheck:
+      # 2022 CU14 images ship sqlcmd in mssql-tools18 (-C trusts the self-signed certificate); older ones in mssql-tools
+      test:
+        - CMD-SHELL
+        - >-
+          /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -Q "SELECT 1" -b -o /dev/null
+          || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -Q "SELECT 1" -b -o /dev/null
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      # SQL authentication against the sql service; Azure uses a managed identity instead
+      ConnectionStrings__Northwind: "Server=tcp:sql,1433;Database=northwind;User Id=sa;Password=${SMOKE_SQL_PASSWORD:-Smoke_test_only_1};Encrypt=True;TrustServerCertificate=True"
+      Seed__Enabled: "true"
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    depends_on:
+      sql:
+        condition: service_healthy

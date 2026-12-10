@@ -11,7 +11,8 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);$(SpaRoot)node_modules\**</DefaultItemExcludes>
     <UserSecretsId>f887bb79-4c4b-46b5-a783-c7ca8d16c955</UserSecretsId>
 
-    <SpaProxyServerUrl>https://localhost:44427</SpaProxyServerUrl>
+    <!-- SpaProxy redirects only a request for this URL's path (/app/) to 'ng serve', which serves under the same base href -->
+    <SpaProxyServerUrl>https://localhost:44427/app/</SpaProxyServerUrl>
     <SpaProxyLaunchCommand>npm start</SpaProxyLaunchCommand>
   </PropertyGroup>
 
@@ -59,6 +60,14 @@
     <None Include="nswag.json" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The static marketing site served at the site root (Extensions/MarketingSiteExt.cs reads it from
+         <output>/MarketingSite). Copied to build and publish output; referencing projects (integration tests) get it too. -->
+    <Content Include="..\MarketingSite\**\*" Exclude="..\MarketingSite\README.md;..\MarketingSite\**\.DS_Store"
+             Link="MarketingSite\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <Target Name="NSwag" AfterTargets="GenerateOpenApiDocuments" Condition=" '$(_GenerateApiClient)' == 'true' ">
     <!-- DOTNET_ROLL_FORWARD lets the NSwag tool run when only a newer .NET runtime is installed -->
     <Exec WorkingDirectory="$(ProjectDir)" EnvironmentVariables="DOTNET_ROLL_FORWARD=Major" Command="$(NSwagExe_Net110) run nswag.json" />
@@ -75,8 +84,9 @@
   </Target>
 
   <Target Name="PublishRunWebpack" AfterTargets="ComputeFilesToPublish">
-    <!-- As part of publishing, ensure the JS resources are freshly built in production mode -->
-    <Exec WorkingDirectory="$(SpaRoot)" Command="npm install" />
+    <!-- As part of publishing, ensure the JS resources are freshly built in production mode.
+         'npm ci' installs exactly what package-lock.json records and fails if it is out of step with package.json. -->
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" />
     <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
     <Error Condition=" !Exists('$(SpaRoot)dist\index.html') " Text="The Angular build did not write $(SpaRoot)dist\index.html, so the published app would have no SPA. Check outputPath in $(SpaRoot)angular.json." />
 

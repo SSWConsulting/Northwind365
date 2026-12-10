@@ -15,6 +15,18 @@ public class OpenApiDocumentTests(TestingDatabaseFixture fixture) : IntegrationT
     }
 
     [Fact]
+    public async Task Document_ShouldPointClientsAtTheAppPathBase()
+    {
+        // Act
+        var document = await GetDocumentAsync();
+
+        // Assert
+        // Paths stay "/api/..."; the server URL carries the /app path base, so clients such as Scalar call /app/api/...
+        var serverUrl = document.GetProperty("servers")[0].GetProperty("url").GetString();
+        serverUrl.Should().EndWith("/app");
+    }
+
+    [Fact]
     public async Task Document_ShouldNameTheIdentityLoginOperation()
     {
         // Act

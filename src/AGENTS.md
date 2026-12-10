@@ -13,7 +13,7 @@ Conventions, migrations and coding patterns for the Domain, Application, Infrast
 - **MediatR pipeline** - Registered explicitly in `src/Application/DependencyInjection.cs`: `LoggingBehaviour<>` as a request pre-processor (MediatR does not auto-register pre/post processors during assembly scanning), then the unhandled-exception, validation and performance behaviours. A new pre/post processor must be added there by hand
 - **Namespaces** - `Northwind.<Layer>`
 - **Awesome Assertions** - Use `Should()` syntax in tests
-- **New use cases** - Copy the shape of existing use cases in `src/Application/UseCases/{Categories,Customers,Products}/`
+- **New use cases** - Copy the shape of existing use cases in `src/Application/UseCases/{Categories,Customers,Orders,Products}/`
 
 ## EF Migrations
 
@@ -30,7 +30,7 @@ dotnet ef migrations add YourMigration --context NorthwindIdentityDbContext --pr
 dotnet ef migrations has-pending-model-changes --context NorthwindDbContext --project ./src/Infrastructure --startup-project ./src/WebUI
 ```
 
-Migrations apply through the Aspire `MigrationService` (Identity first, then Northwind), never at WebUI startup. Both contexts share one database and the `__EFMigrationsHistory` table. `NorthwindDbContext` and `NorthwindIdentityDbContext` constructors take only `DbContextOptions<T>`; add interceptors in `AddInfrastructure`, not in constructors. `NorthwindDbContext` is registered with `AddDbContext` (not pooled) so its interceptors are resolved from the request's scope.
+Migrations apply through `MigrationService` (Identity first, then Northwind), never at WebUI startup: Aspire runs it locally, and in the container `docker/entrypoint.sh` runs it before the web app starts. `Seed:Enabled` turns seeding on (unset: only in Development) and `Database:CreateIfMissing` (default `true`) set to `false` makes a missing database an error instead of creating it. Seeding runs under a session `sp_getapplock` held on its own unpooled `SqlConnection` (not EF's, which a retrying execution strategy can reopen as a new session without the lock); before each seed step it checks `APPLOCK_MODE` and throws if the lock is lost, so the migrator exits non-zero instead of seeding unlocked. Every seed step skips a table that already has rows, so it is safe to run on every start. Write backward-compatible migrations (expand, then contract in a later release): a deployed staging slot migrates the database that production shares and still uses until the swap, so the old code must keep working against the new schema. Both contexts share one database and the `__EFMigrationsHistory` table. `NorthwindDbContext` and `NorthwindIdentityDbContext` constructors take only `DbContextOptions<T>`; add interceptors in `AddInfrastructure`, not in constructors. `NorthwindDbContext` is registered with `AddDbContext` (not pooled) so its interceptors are resolved from the request's scope.
 
 ## Commands (Create/Update/Delete)
 
@@ -162,7 +162,9 @@ Domain methods that can reject input return `ErrorOr<T>` with errors from `{Feat
 
 ## Minimal API Endpoints
 
-Location: `src/WebUI/Endpoints/{Feature}Endpoints.cs` (`CategoryEndpoints`, `CustomerEndpoints`, `ProductEndpoints`). Each file builds a group with `app.MapApiGroup("customers")` (route prefix `api/`, tag, defined in `Extensions/WebApplicationExt.cs`) and sets authorization on the group: `RequireAuthorization()` for all three. The product read endpoints (list, detail, CSV download) add `AllowAnonymous()` to opt out, so product writes need a login and any new product endpoint is protected by default. Endpoints must not reference the DbContext (architecture test); they send a MediatR request and map the result. From `CustomerEndpoints`:
+All routes are relative to the `/app` path base (see "Site layout and pipeline order" below): a route mapped as `api/customers` is served at `/app/api/customers`. Do not add `app` to route templates.
+
+Location: `src/WebUI/Endpoints/{Feature}Endpoints.cs` (`CategoryEndpoints`, `CustomerEndpoints`, `OrderEndpoints`, `ProductEndpoints`, `ConfigEndpoints`). All five build a group with `app.MapApiGroup("customers")` (route prefix `api/`, tag, defined in `Extensions/WebApplicationExt.cs`). The first four set authorization on the group with `RequireAuthorization()`. `ConfigEndpoints` is the exception: its one endpoint calls `AllowAnonymous()` and is read-only, returns the SPA's run-time configuration (the Application Insights connection string, not a secret) straight from `IConfiguration`, and has no use case, so it sends no MediatR request. `OrderEndpoints` is read-only: one `GET /api/orders` (`GetOrdersList`), newest first, built from `OrderSpec.NewestFirst()` and a single projection query. The product read endpoints (list, detail, CSV download) add `AllowAnonymous()` to opt out, so product writes need a login and any new product endpoint is protected by default. Endpoints must not reference the DbContext (architecture test); they send a MediatR request and map the result (except `ConfigEndpoints`, above). From `CustomerEndpoints`:
 
 ```csharp
 group
@@ -187,7 +189,21 @@ CSV download endpoints (`/api/products/download`, `/api/customers/download`) use
 
 ## OpenAPI and the Angular client
 
-Debug builds of `src/WebUI` (without `SkipNSwag`) write `wwwroot/api/specification.json` and regenerate `ClientApp/src/app/northwind-traders-api.ts` with NSwag (`src/WebUI/nswag.json`, `fromDocument`). Both files are generated: do not edit them by hand. `-p:SkipNSwag=True` skips generation, and Release builds never regenerate. The OpenAPI document is OpenAPI 3.0. Document generation starts the app host at build time, and so does `dotnet ef`, so health-check and database setup must not throw without a connection string. Interactive docs are at `/scalar/v1`. `JsonNumberHandling.Strict` and the schema transformer in `src/WebUI/DependencyInjection.cs` (closed DTO objects) shape the document and so the client.
+Debug builds of `src/WebUI` (without `SkipNSwag`) write `wwwroot/api/specification.json` and regenerate `ClientApp/src/app/northwind-traders-api.ts` with NSwag (`src/WebUI/nswag.json`, `fromDocument`). Both files are generated: do not edit them by hand. `-p:SkipNSwag=True` skips generation, and Release builds never regenerate. The OpenAPI document is OpenAPI 3.0. Document generation starts the app host at build time, and so does `dotnet ef`, so health-check and database setup must not throw without a connection string. The document is served at `/app/openapi/v1.json`; its path keys stay `/api/...` and its `servers` URL ends with `/app` (taken from the request, so behind a proxy it follows `X-Forwarded-Proto` when forwarded headers are enabled). The build-time document has no `servers`, so the path base does not change the generated client. Interactive docs are at `/app/scalar/v1`; Scalar loads `openapi/v1.json` relative to the path base. `JsonNumberHandling.Strict` and the schema transformer in `src/WebUI/DependencyInjection.cs` (closed DTO objects) shape the document and so the client.
+
+## Site layout and pipeline order
+
+`src/WebUI/Program.cs` serves the static marketing site (`src/MarketingSite/`) at the root and the application under `/app` (`SitePaths.App` in `Extensions/MarketingSiteExt.cs`). Keep this middleware order:
+
+1. Exception handler / HSTS
+2. `UseHealthChecks()` - `/health` (and `/health-report` in Development) at the site root, for the hosting health probe
+3. `UseHttpsRedirection()`
+4. `UseMarketingSite(SitePaths.App)` - a terminal branch for every path outside `/app`: default files, static files from `<output>/MarketingSite`, then `404.html` with status 404. Every response of the branch gets the marketing `Content-Security-Policy` (scripts from this origin and Google's tag only); `/app` responses do not. Nothing at the root reaches routing
+5. `UsePathBase(SitePaths.App)`, then `UseAppCanonicalPath()` - `/app` redirects to `/app/` and `/APP/x` to `/app/x` (308, query string kept)
+6. `UseRouting()` - explicit, after the path base. Without it `WebApplication` adds routing at the start of the pipeline, before `/app` is stripped, and no endpoint matches
+7. `UseStaticFiles()` (the SPA build in `wwwroot`), `UseAuthentication()`, `UseAuthorization()`, then the endpoints, `UseEventualConsistencyMiddleware()`, `MapDefaultEndpoints()` and `MapFallbackToFile("index.html")`
+
+`UsePathBase` alone still lets `/api/...` through at the root; the terminal marketing branch is what returns 404 there. Endpoints mapped by shared code also move under `/app` (the Development-only `/alive` is `/app/alive`); middleware placed before step 4 stays at the root. The marketing files are linked `Content` in `WebUI.csproj`; when the folder is missing (tools that start the app at build time) the branch uses an empty file provider and returns 404, and logs a startup warning naming the expected path unless `BuildTimeTools.IsRunning` (the same build-time tool check the health checks use).
 
 ## Specifications
 

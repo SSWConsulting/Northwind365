@@ -1,12 +1,11 @@
-using Aspire.Hosting.Azure;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppHost.Commands;
 
 public static class SqlServerDatabaseCommandExt
 {
-    public static IResourceBuilder<AzureSqlDatabaseResource> WithDropDatabaseCommand(
-        this IResourceBuilder<AzureSqlDatabaseResource> builder)
+    public static IResourceBuilder<SqlServerDatabaseResource> WithDropDatabaseCommand(
+        this IResourceBuilder<SqlServerDatabaseResource> builder)
     {
         builder.WithCommand(
             "drop-database",

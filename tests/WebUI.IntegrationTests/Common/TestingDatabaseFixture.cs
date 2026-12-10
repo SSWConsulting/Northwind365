@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.Extensions.DependencyInjection;
 using Northwind.WebUI.IntegrationTests.Common.Infrastructure.Database;
 using Northwind.WebUI.IntegrationTests.Common.Infrastructure.Web;
@@ -45,7 +47,26 @@ public class TestingDatabaseFixture : IAsyncLifetime
         await _factory.DisposeAsync();
     }
 
-    public HttpClient CreateAnonymousClient() => _factory.CreateClient();
+    /// <summary>
+    /// Unauthenticated client for the application: request paths are sent under the /app path base.
+    /// </summary>
+    public HttpClient CreateAnonymousClient() => CreateAppClient();
+
+    /// <summary>
+    /// Client for the whole site (the marketing site at the root and the app under /app): no path prefix and
+    /// no automatic redirects, so tests can assert the redirect itself.
+    /// </summary>
+    public HttpClient CreateSiteClient() =>
+        _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+    // The handlers CreateClient() adds by default (redirects, cookies, base address http://localhost), with
+    // AppPathBaseHandler first so only the original request is prefixed
+    private HttpClient CreateAppClient() =>
+        _factory.CreateDefaultClient(
+            new Uri("http://localhost"),
+            new AppPathBaseHandler(),
+            new RedirectHandler(),
+            new CookieContainerHandler());
 
     /// <summary>
     /// Registers a user through the identity endpoints, logs in and returns a client that sends the bearer token.
@@ -53,7 +74,7 @@ public class TestingDatabaseFixture : IAsyncLifetime
     /// </summary>
     public async Task<HttpClient> CreateAuthenticatedClientAsync(string email, CancellationToken cancellationToken)
     {
-        var client = _factory.CreateClient();
+        var client = CreateAppClient();
 
         var credentials = new { Email = email, Password = TestUserPassword };
 

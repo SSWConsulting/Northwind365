@@ -1,0 +1,385 @@
+name: main-build-and-deploy
+
+# Release: build -> (infrastructure, if its inputs changed) -> image -> staging slot -> smoke test
+# -> swap -> smoke test production (and swap back if that fails).
+# Rollback: run it by hand with image_tag set to an earlier sha-<commit> tag. That skips the build
+# and the infrastructure, and releases the existing image through staging and the swap in the same way,
+# with that commit's own smoke test. A rollback that fails in production is not swapped back.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Rollback: an existing image tag to release (sha-<full commit sha>). Empty builds this commit."
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+# Every workflow that changes the production web app or its infrastructure (this one and main-infra)
+# shares this group, so they never overlap. A running release is never cancelled. GitHub keeps at
+# most one more run waiting in the group: when another queues, the waiting one is cancelled (see
+# infra/README.md, "Two quick merges").
+concurrency:
+  group: azure-production
+  cancel-in-progress: false
+
+jobs:
+  # Never restore an Actions cache here or in template-build.yml: a /deploy build of PR code can
+  # write cache entries in the default branch's scope (see pr-deploy-command.yml).
+  build:
+    name: Build
+    if: vars.AZURE_DEPLOY_ENABLED == 'true' && inputs.image_tag == ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/template-build.yml
+    with:
+      artifact_name: publish
+
+  changes:
+    name: Check for infrastructure changes
+    if: vars.AZURE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      infra: ${{ steps.decide.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROLLBACK_TAG: ${{ inputs.image_tag }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            # A rollback only changes the image. It must work even when the infrastructure is broken.
+            echo "Rollback: not deploying the infrastructure."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            infra/scripts/infra-changed.sh "$COMMIT_SHA"
+          fi
+
+  infra:
+    name: Deploy infrastructure
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    # What-if (a few minutes) and the deployment (about 10 minutes, longer the first time).
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Load .github/.env
+        run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Here and at the start of deploy-staging and swap, so a re-run of failed jobs (which re-uses
+      # the outputs of earlier jobs) checks again before it deploys.
+      - name: Refuse to release backwards
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: infra/scripts/release-guard.sh forward "$COMMIT_SHA"
+
+      - name: What-if
+        run: infra/scripts/deploy-infra.sh --what-if
+
+      - name: Deploy
+        run: infra/scripts/deploy-infra.sh
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: [build, changes, infra]
+    # Runs after a build, or without one for a rollback; and after the infrastructure, if it deployed.
+    if: >-
+      !cancelled() && vars.AZURE_DEPLOY_ENABLED == 'true' &&
+      needs.changes.result == 'success' &&
+      (needs.infra.result == 'success' || needs.infra.result == 'skipped') &&
+      (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.image_tag != ''))
+    runs-on: ubuntu-latest
+    # Image build and push (up to ~10 min) + the slot wait (DEPLOY_TIMEOUT_SECONDS) + the smoke
+    # test wait (SMOKE_TIMEOUT_SECONDS) + logs: about 40 minutes at worst.
+    timeout-minutes: 60
+    environment:
+      name: staging
+      url: ${{ steps.deploy.outputs.url }}
+    permissions:
+      id-token: write
+      contents: read
+      actions: read
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+      version: ${{ steps.version.outputs.version }}
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      ROLLBACK_TAG: ${{ inputs.image_tag }}
+      COMMIT_SHA: ${{ github.sha }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      DEPLOY_TIMEOUT_SECONDS: 900
+      SMOKE_TIMEOUT_SECONDS: 600
+    steps:
+      # A rollback needs the default branch's history: its smoke test is the target commit's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ inputs.image_tag != '' && '0' || '1' }}
+
+      - name: Load .github/.env
+        run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
+
+      - name: Work out the version
+        id: version
+        run: |
+          set -euo pipefail
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            if [[ ! "$ROLLBACK_TAG" =~ ^sha-[0-9a-f]{40}$ ]]; then
+              echo "::error::image_tag must be sha-<full 40-character commit sha>, got '$ROLLBACK_TAG'."
+              exit 1
+            fi
+            tag=$ROLLBACK_TAG
+            echo "Rolling back to $tag"
+          else
+            tag="sha-$COMMIT_SHA"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#sha-}" >> "$GITHUB_OUTPUT"
+
+      # Before anything is deployed: a rollback runs the target commit's smoke test with Azure
+      # credentials, so that commit must have been merged into the default branch.
+      - name: Check the rollback target is in the default branch
+        if: env.ROLLBACK_TAG != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: infra/scripts/rollback-smoke-test.sh check "$VERSION"
+
+      - name: Download the build
+        if: env.ROLLBACK_TAG == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: publish
+          path: artifacts/publish
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read the Azure resource names
+        run: infra/scripts/azure-context.sh
+
+      - name: Refuse to release backwards
+        if: env.ROLLBACK_TAG == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: infra/scripts/release-guard.sh forward "$COMMIT_SHA"
+
+      - name: Build and push the image
+        id: image
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            az acr repository show --name "$ACR_NAME" --image "$IMAGE_NAME:$TAG" --output none \
+              || { echo "::error::$IMAGE_NAME:$TAG is not in $ACR_NAME."; exit 1; }
+            echo "image=$ACR_LOGIN_SERVER/$IMAGE_NAME:$TAG" >> "$GITHUB_OUTPUT"
+          else
+            infra/scripts/build-image.sh "$TAG"
+          fi
+
+      - name: Deploy to the staging slot
+        id: deploy
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: infra/scripts/deploy-slot.sh staging "$IMAGE" "$VERSION"
+
+      # A rollback runs the smoke test of the commit it rolls back to.
+      - name: Smoke test staging
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            infra/scripts/rollback-smoke-test.sh run "$VERSION" "$URL"
+          else
+            infra/scripts/smoke-test.sh "$URL" "$VERSION"
+          fi
+
+      - name: Staging container logs
+        if: failure() && env.APP_SERVICE_NAME != ''
+        run: |
+          set -euo pipefail
+          source infra/scripts/lib/common.sh
+          print_container_logs staging
+
+  swap:
+    name: Swap staging into production
+    needs: deploy-staging
+    if: ${{ !cancelled() && needs.deploy-staging.result == 'success' }}
+    runs-on: ubuntu-latest
+    # The swap with its warm-up (up to ~15 min) + the smoke test wait (SMOKE_TIMEOUT_SECONDS) + on a
+    # failure the swap back (up to ~15 min) and its version wait (DEPLOY_TIMEOUT_SECONDS): about 50 minutes.
+    timeout-minutes: 75
+    environment:
+      name: production
+      url: ${{ steps.url.outputs.url }}
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      ROLLBACK_TAG: ${{ inputs.image_tag }}
+      COMMIT_SHA: ${{ github.sha }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      VERSION: ${{ needs.deploy-staging.outputs.version }}
+      DEPLOY_TIMEOUT_SECONDS: 600
+      SMOKE_TIMEOUT_SECONDS: 600
+    steps:
+      # A rollback needs the default branch's history: its smoke test is the target commit's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ inputs.image_tag != '' && '0' || '1' }}
+
+      - name: Load .github/.env
+        run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read the Azure resource names
+        run: infra/scripts/azure-context.sh
+
+      - name: Refuse to release backwards
+        if: env.ROLLBACK_TAG == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: infra/scripts/release-guard.sh forward "$COMMIT_SHA"
+
+      # Swap only what this run deployed: a re-run of this job after another release must not
+      # swap in whatever staging holds by then.
+      - name: Check staging runs this run's image
+        env:
+          IMAGE: ${{ needs.deploy-staging.outputs.image }}
+        run: infra/scripts/release-guard.sh staging-image "$IMAGE"
+
+      # What production runs now, so a failed release can be swapped back and checked.
+      - name: Record the production release
+        id: before
+        run: |
+          set -euo pipefail
+          source infra/scripts/lib/common.sh
+          previous=$(slot_release_version production)
+          echo "Production runs ${previous:-no release yet (the placeholder)}"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+
+      # App Service warms staging up on /health (WEBSITE_SWAP_WARMUP_PING_PATH) before it swaps.
+      # A PR preview job or the sweep may be changing a slot of the same site: retry on a conflict,
+      # but only while staging still runs this run's image and production does not (a second swap
+      # would undo the first). If production already runs it, the swap went through: done.
+      - name: Swap
+        id: swap
+        env:
+          IMAGE: ${{ needs.deploy-staging.outputs.image }}
+        run: |
+          set -euo pipefail
+          source infra/scripts/lib/common.sh
+          retry_on_conflict --before-retry release_swap_retry_check "$IMAGE" -- \
+            az webapp deployment slot swap --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
+            --slot staging --target-slot production --only-show-errors
+
+      - name: Production URL
+        id: url
+        run: echo "url=https://$APP_SERVICE_HOST_NAME" >> "$GITHUB_OUTPUT"
+
+      # A rollback runs the smoke test of the commit it rolls back to.
+      - name: Smoke test production
+        id: smoke
+        env:
+          URL: ${{ steps.url.outputs.url }}
+        run: |
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            infra/scripts/rollback-smoke-test.sh run "$VERSION" "$URL"
+          else
+            infra/scripts/smoke-test.sh "$URL" "$VERSION"
+          fi
+
+      # Once, in this job only: nothing here starts another run, so it cannot loop. Never on a
+      # rollback: someone chose to leave the release now in staging, so a person decides.
+      - name: Swap back
+        id: swap-back
+        if: >-
+          failure() && inputs.image_tag == '' &&
+          steps.smoke.outcome == 'failure' && steps.before.outputs.previous != ''
+        env:
+          PREVIOUS: ${{ steps.before.outputs.previous }}
+        run: infra/scripts/swap-back.sh "$PREVIOUS"
+
+      - name: Production container logs
+        if: failure() && env.APP_SERVICE_NAME != ''
+        env:
+          # After a swap back the failed release runs in the staging slot.
+          LOG_SLOT: ${{ steps.swap-back.outcome == 'success' && 'staging' || 'production' }}
+        run: |
+          set -euo pipefail
+          source infra/scripts/lib/common.sh
+          print_container_logs "$LOG_SLOT"
+
+      - name: Explain the failure
+        if: failure()
+        env:
+          SWAP: ${{ steps.swap.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
+          SWAP_BACK: ${{ steps.swap-back.outcome }}
+          PREVIOUS: ${{ steps.before.outputs.previous }}
+        run: |
+          swap_cmd="az webapp deployment slot swap -g $AZURE_RESOURCE_GROUP -n ${APP_SERVICE_NAME:-<app>} --slot staging --target-slot production"
+          if [ "$SWAP" = "skipped" ] || [ -z "$SWAP" ]; then
+            echo "::error::Nothing was swapped: a check before the swap failed (see the error above). Production is unchanged."
+          elif [ "$SMOKE" != "failure" ]; then
+            echo "::error::The release of $VERSION failed before its production smoke test. Check which version production serves (/version.txt) now; see infra/README.md, Rollback."
+          elif [ -n "${ROLLBACK_TAG:-}" ]; then
+            echo "::error::Rollback to $VERSION: production now runs $VERSION, and it failed its own smoke test there. It was not swapped back automatically. The version production ran before (${PREVIOUS:-none, the placeholder}) is in the staging slot. Check the container log above, /health and /version.txt of production and staging, and whether $VERSION works with the current database schema (migrations are not rolled back). To put the previous version back: '$swap_cmd' (infra/README.md, Rollback)."
+          elif [ "$SWAP_BACK" = "success" ]; then
+            echo "::error::$VERSION failed its smoke test in production, so it was swapped back. Production runs $PREVIOUS again and answers /health and /version.txt. $VERSION is in the staging slot for inspection."
+          elif [ -z "$PREVIOUS" ]; then
+            echo "::error::$VERSION failed its smoke test in production. There was no earlier release to swap back to. Fix it and release again."
+          else
+            echo "::error::$VERSION failed its smoke test in production and the swap back to $PREVIOUS failed or did not check out. Production may be broken. Swap by hand: '$swap_cmd' (infra/README.md, Rollback)."
+          fi
+          exit 1

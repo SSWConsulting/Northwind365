@@ -19,11 +19,11 @@ Pass the project as a positional path: `dotnet test tests/<Project>`. `dotnet te
 
 Location: `tests/WebUI.IntegrationTests/`
 
-- `Endpoints/<Area>/` - HTTP-level tests per area (`Auth`, `Categories`, `Customers`, `OpenApi`, `Products`). Class names are `<UseCase>CommandTests` / `<UseCase>QueryTests` (for example `CreateCustomerCommandTests`, `GetProductsListQueryTests`)
+- `Endpoints/<Area>/` - HTTP-level tests per area (`Auth`, `Categories`, `Config`, `Customers`, `OpenApi`, `Orders`, `Products`, `Site`). `Site/SiteLayoutTests` covers the marketing site at the root, 404s for application paths at the root, the `/app` redirects, the marketing `Content-Security-Policy` (present at the root, absent under `/app`) and `/health`. `Site/MarketingSiteFileTests` and `Middleware/AppCanonicalPathTests` do not derive from `IntegrationTestBase` and need no Docker: the first checks the copied pages for inline or disallowed scripts, the second runs `UseAppCanonicalPath` on a `DefaultHttpContext`, including an outer path base. Class names are `<UseCase>CommandTests` / `<UseCase>QueryTests` (for example `CreateCustomerCommandTests`, `GetProductsListQueryTests`). The exception is `Config/GetConfigTests`: `GET /api/config` has no use case (see `ConfigEndpoints` in `src/AGENTS.md`), so it is named after the endpoint's `WithName`, not a `Query`
 - `Persistence/` - `ModelTests` checks both contexts have no pending model changes
 - `MigrationService/` - `NorthwindDbContextInitializerTests` runs the real seeder
 - `Common/Factories/` - Bogus-based factories (`CustomerFactory`, `ProductFactory`, `CategoryFactory`, `SupplierFactory`, `ShipperFactory`, `OrderFactory`) used to arrange data
-- `Common/Infrastructure/` - the SQL Server container, `TestDatabase` and `WebUiTestFactory`
+- `Common/Infrastructure/` - the SQL Server container, `TestDatabase`, `WebUiTestFactory` and `AppPathBaseHandler`
 
 Uses TestContainers (real SQL Server) plus Respawn to reset the database before each test. `TestDatabase` migrates both `NorthwindDbContext` and `NorthwindIdentityDbContext`. Respawn ignores only `__EFMigrationsHistory`, so it clears users too: each test arranges its own categories, suppliers and so on, and `GetAuthenticatedClientAsync()` registers a fresh user every time it is called.
 
@@ -48,15 +48,18 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
 }
 ```
 
+The application is served under the `/app` path base, but tests call `"/api/..."`: the anonymous and authenticated clients send every request through `AppPathBaseHandler`, which prefixes `/app`. Do not write `/app` in those test URLs.
+
 Helpers on `IntegrationTestBase`:
-- `GetAnonymousClient()` - unauthenticated `HttpClient`. `/api/customers` and `/api/categories` return 401 for it; the `/api/products` reads allow anonymous access and its create, update and delete return 401
+- `GetAnonymousClient()` - unauthenticated `HttpClient`, requests prefixed with `/app`; follows redirects and keeps cookies like `CreateClient()`. `/api/customers`, `/api/categories` and `/api/orders` return 401 for it; the `/api/products` reads allow anonymous access and its create, update and delete return 401
 - `GetAuthenticatedClientAsync()` - awaited; registers `TestUserEmail` through `/api/auth/register`, logs in through `/api/auth/login` and returns a client with the bearer token
+- `GetSiteClient()` - client for the whole site: no `/app` prefix and no automatic redirects. Use it for paths at the root (marketing site, `/health`) and to assert redirects
 - `GetQueryable<T>()` - no-tracking `IQueryable<T>` on `NorthwindDbContext` to verify database state
 - `GetService<T>()` - resolves a service from the per-test scope (for example `NorthwindIdentityDbContext`)
 - `AddAsync(entity)`, `AddRangeAsync(entities)`, `SaveAsync()` - arrange data through the context and save
 - `CancellationToken` - `TestContext.Current.CancellationToken`
 
-`Common/Utilities/ValidationProblemResponse.cs` provides `ReadValidationProblemAsync` for asserting 400 responses keyed by property name. CSV download tests check `text/csv`, the file name and the header row; `OpenApiDocumentTests` check the `/openapi/v1.json` contract.
+`Common/Utilities/ValidationProblemResponse.cs` provides `ReadValidationProblemAsync` for asserting 400 responses keyed by property name. CSV download tests check `text/csv`, the file name and the header row; `OpenApiDocumentTests` check the `/openapi/v1.json` contract (served at `/app/openapi/v1.json`), including a `servers` URL that ends with `/app`. The SPA deep-link fallback cannot be tested here: tests have no built `wwwroot/index.html`.
 
 ## Unit Tests
 

@@ -61,6 +61,10 @@ export interface IClient {
     /**
      * @return OK
      */
+    getConfig(): Observable<ClientConfigVm>;
+    /**
+     * @return OK
+     */
     getCustomersList(): Observable<CustomersListVm>;
     /**
      * @return Created
@@ -82,6 +86,10 @@ export interface IClient {
      * @return No Content
      */
     deleteCustomer(id: string): Observable<void>;
+    /**
+     * @return OK
+     */
+    getOrdersList(): Observable<OrdersListVm>;
     /**
      * @return OK
      */
@@ -778,6 +786,62 @@ export class Client implements IClient {
     /**
      * @return OK
      */
+    getConfig(): Observable<ClientConfigVm> {
+        let url_ = this.baseUrl + "/api/config";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetConfig(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetConfig(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<ClientConfigVm>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<ClientConfigVm>;
+        }));
+    }
+
+    protected processGetConfig(response: HttpResponseBase): Observable<ClientConfigVm> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ClientConfigVm;
+            return _observableOf(result200);
+            }));
+        } else if (status === 500) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result500: any = null;
+            result500 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Internal Server Error", status, _responseText, _headers, result500);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * @return OK
+     */
     getCustomersList(): Observable<CustomersListVm> {
         let url_ = this.baseUrl + "/api/customers";
         url_ = url_.replace(/[?&]$/, "");
@@ -1153,6 +1217,66 @@ export class Client implements IClient {
             let result409: any = null;
             result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Conflict", status, _responseText, _headers, result409);
+            }));
+        } else if (status === 500) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result500: any = null;
+            result500 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Internal Server Error", status, _responseText, _headers, result500);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * @return OK
+     */
+    getOrdersList(): Observable<OrdersListVm> {
+        let url_ = this.baseUrl + "/api/orders";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetOrdersList(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetOrdersList(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<OrdersListVm>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<OrdersListVm>;
+        }));
+    }
+
+    protected processGetOrdersList(response: HttpResponseBase): Observable<OrdersListVm> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as OrdersListVm;
+            return _observableOf(result200);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Not Found", status, _responseText, _headers);
             }));
         } else if (status === 500) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -1572,6 +1696,10 @@ export interface CategoryLookupDto {
     name: string;
 }
 
+export interface ClientConfigVm {
+    applicationInsightsConnectionString: string | undefined;
+}
+
 export interface CreateCustomerCommand {
     id: string;
     address: string;
@@ -1648,6 +1776,20 @@ export interface LoginRequest {
     password: string;
     twoFactorCode?: string | undefined;
     twoFactorRecoveryCode?: string | undefined;
+}
+
+export interface OrderDto {
+    orderId?: number;
+    customerId: string;
+    customerName: string;
+    orderDate?: Date | undefined;
+    shippedDate?: Date | undefined;
+    lineCount?: number;
+    total?: number;
+}
+
+export interface OrdersListVm {
+    orders: OrderDto[];
 }
 
 export interface ProblemDetails {

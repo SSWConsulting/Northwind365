@@ -21,6 +21,7 @@
     "@angular/platform-browser": "^21.2.27",
     "@angular/platform-browser-dynamic": "^21.2.27",
     "@angular/router": "^21.2.27",
+    "@microsoft/applicationinsights-web": "^3.4.6",
     "angular-feather": "^6.5.1",
     "bootstrap": "^5.3.9",
     "file-saver": "^2.0.5",

@@ -62,9 +62,13 @@ aspire run
 
 Aspire starts a SQL Server container, runs the migration service (applies the migrations for both DbContexts and seeds sample data in Development), and then starts the web app. The Aspire dashboard shows the URL of each resource.
 
-* Web UI: the Angular SPA is served by the web app. In Development the web app starts the SPA dev server at [https://localhost:44427/](https://localhost:44427/)
-* API reference (Scalar): `/scalar/v1` on the web app's HTTPS address, for example [https://localhost:44376/scalar/v1](https://localhost:44376/scalar/v1)
-* OpenAPI document: `/openapi/v1.json`
+* Marketing site: the root of the web app, for example [https://localhost:44376/](https://localhost:44376/)
+* Web UI: the Angular SPA under `/app/`, for example [https://localhost:44376/app/](https://localhost:44376/app/). In Development the web app starts the SPA dev server and redirects `/app/` to it at [https://localhost:44427/app/](https://localhost:44427/app/)
+* API reference (Scalar): [https://localhost:44376/app/scalar/v1](https://localhost:44376/app/scalar/v1)
+* OpenAPI document: `/app/openapi/v1.json`; the API itself is under `/app/api`
+* Health check: `/health` at the root
+
+The Aspire dashboard links the marketing site, the app and the API reference on the `website` resource.
 
 The `WebUI` project doesn't start on its own unless `ConnectionStrings:Northwind` is set: the Aspire AppHost supplies it, and the migration service creates the database.
 
@@ -77,6 +81,21 @@ dotnet test
 
 The integration tests in `tests/WebUI.IntegrationTests` start SQL Server in Docker, so Docker must be running.
 
+The Aspire AppHost is for running locally only; the app is deployed as a container (see [Deployment](#deployment)).
+
+### Run the container
+
+The image is built from publish output rather than compiled inside Docker. From the root directory:
+
+```bash
+infra/scripts/publish.sh                               # writes artifacts/publish/web and artifacts/publish/migrations
+docker compose -f docker/compose.smoke.yml up -d --build --wait  # SQL Server plus the app on http://localhost:8080
+infra/scripts/smoke-test.sh http://localhost:8080      # waits for the app, then checks the site
+docker compose -f docker/compose.smoke.yml down --volumes
+```
+
+The container's entrypoint runs the migration service (migrations, then seeding when `Seed__Enabled=true`) and then the web app. `/version.txt` returns the commit it was published from.
+
 ### Project layout
 
 ```
@@ -84,13 +103,17 @@ src/
   Domain/          Entities, value objects, specifications, domain events
   Application/     Use cases (commands and queries), validators
   Infrastructure/  EF Core, ASP.NET Core Identity, CSV export
-  WebUI/          Minimal API endpoints, OpenAPI, hosts the Angular app
+  MarketingSite/   Static marketing site, served at /
+  WebUI/          Minimal API endpoints, OpenAPI, hosts the Angular app under /app
     ClientApp/     Angular SPA
 tools/
-  AppHost/         Aspire orchestration
+  AppHost/         Aspire orchestration (local only)
   MigrationService/ Migrations and seeding
 tests/
   Architecture.Tests/  Domain.UnitTests/  WebUI.IntegrationTests/
+docker/            Container entrypoint and the smoke-test compose file
+infra/             Azure infrastructure (Bicep), bootstrap script and runbook
+  scripts/         Publish, smoke-test and deploy scripts
 docs/adr/          Architecture decision records
 ```
 
@@ -103,7 +126,7 @@ dotnet ef migrations add <Name> --context NorthwindDbContext --project ./src/Inf
 dotnet ef migrations add <Name> --context NorthwindIdentityDbContext --project ./src/Infrastructure --startup-project ./src/WebUI --output-dir ./Identity/Migrations
 ```
 
-Migrations are applied by the Aspire migration service, not when the web app starts.
+Migrations are applied by the migration service (through Aspire locally, by the container's entrypoint when deployed), not when the web app starts. Keep them backward compatible: a new release migrates the database while the previous release is still serving from it.
 
 The .NET 11 upgrade reset the migrations to a fresh `Initial` migration per context, so a database created before the upgrade cannot be migrated forward and has to be recreated; for the local Aspire database, run the "Drop Database" command on the `Northwind` resource in the Aspire dashboard (registered by `WithDropDatabaseCommand` in `tools/AppHost`), then restart the `migrations` resource (or run `aspire run` again) so the migration service creates and migrates it again.
 
@@ -144,14 +167,17 @@ Add `-p:SkipNSwag=true` to skip generation. Commit the regenerated files with yo
 * Respawn
 * Bogus
 
+## Deployment
+
+The site and the app deploy together to Azure App Service as one container, with Azure SQL and a staging slot. A push to `main` releases through staging to production; commenting `/deploy` on a pull request creates a preview with its own database. [infra/README.md](infra/README.md) is the runbook: what is deployed, the one-time bootstrap, the first deployment, rollback, cost and troubleshooting.
+
 ## Architecture decisions
 
 Architecture decision records are in [docs/adr](docs/adr). `AGENTS.md` files at the root, in `src` and in `tests` describe the conventions for contributors and coding agents.
 
 ## Marketing
 
-Marketing site can be found at [northwind365.com](https://northwind365.com/) which is deployed
-from [Northwind365.Website](https://github.com/SSWConsulting/Northwind365.Website).
+The marketing site is in [`src/MarketingSite`](src/MarketingSite). It is plain HTML and CSS, served by the web app at the site root; the application is under `/app`. It was imported from [Northwind365.Website](https://github.com/SSWConsulting/Northwind365.Website); make changes here, not in that repository.
 
 ## License
 
