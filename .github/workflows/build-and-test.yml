@@ -145,4 +145,4 @@ jobs:
         run: '"$RUNNER_TEMP/actionlint" -color .github/workflows/*.yml'
 
       - name: shellcheck
-        run: shellcheck --version && shellcheck infra/scripts/*.sh docker/*.sh
+        run: shellcheck --version && shellcheck infra/scripts/*.sh infra/scripts/lib/*.sh infra/bootstrap/*.sh docker/*.sh
