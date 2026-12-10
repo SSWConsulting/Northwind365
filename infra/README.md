@@ -19,7 +19,7 @@ All in one resource group (default `Northwind365`, region `australiaeast`). Name
 | SQL server | `sql-northwind365-preview-<suffix>` | One database `northwind-pr-<n>` per PR preview. |
 | Log Analytics, Application Insights | `log-…`, `appi-…` | 30 days, 1 GB a day cap. |
 
-Application Insights receives, from the server, requests, dependencies and logs and, from the browser, page views and client errors from the SPA (the marketing page is tracked server-side by its requests, and keeps Google Analytics).
+Application Insights receives, from the server, requests, dependencies and logs and, from the browser, page views (one per router navigation, with the full URL including any query string), client errors (status and title only, never response bodies or validation errors) and, with the SDK defaults, every XHR/fetch call (method, URL, status, duration; request and response headers and bodies are not recorded), and it adds `Request-Id`, `Request-Context` and `traceparent` headers to same-origin calls and sets the `ai_user` and `ai_session` cookies (the marketing page is tracked server-side by its requests, and keeps Google Analytics).
 
 There are no secrets. The app reaches SQL and ACR with its managed identity. GitHub Actions logs in to Azure with OIDC.
 
