@@ -16,8 +16,37 @@ previous=$1
 timeout=${DEPLOY_TIMEOUT_SECONDS:-600}
 require_env AZURE_RESOURCE_GROUP APP_SERVICE_NAME APP_SERVICE_HOST_NAME
 
+# Before a retry after a conflict: a swap is not safe to run twice (the second undoes the first), so
+# swap again only when the failed attempt left the slots as they were. Prints done when production
+# already runs <previous> (the swap back went through), retry when production does not and staging
+# does (nothing was swapped), and nothing, exiting 1, otherwise.
+swap_back_retry_check() {
+  local production staging
+  production=$(slot_release_version production) || {
+    log "Could not read the image of production (the az error is above)."
+    return 1
+  }
+  if [ "$production" = "$previous" ]; then
+    log "Production already runs $previous: the swap back went through."
+    echo "done"
+    return 0
+  fi
+  staging=$(slot_release_version staging) || {
+    log "Could not read the image of the staging slot (the az error is above)."
+    return 1
+  }
+  if [ "$staging" = "$previous" ]; then
+    log "Staging still runs $previous and production '${production:-no release}': nothing was swapped."
+    echo retry
+    return 0
+  fi
+  log "::error::Not swapping again: production runs '${production:-no release}' and staging '${staging:-no release}'; neither is $previous. Something else changed the slots."
+  return 1
+}
+
 log "Swapping staging and production back, so production runs $previous again"
-retry_on_conflict az webapp deployment slot swap --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
+retry_on_conflict --before-retry swap_back_retry_check -- \
+  az webapp deployment slot swap --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
   --slot staging --target-slot production --only-show-errors \
   || fail "The swap back failed. Production may still run the failed release: swap by hand (infra/README.md, Rollback)."
 

@@ -150,11 +150,44 @@ wait_for_version() {
 # same site is in progress (HTTP 409 Conflict). PR preview jobs and the daily sweep can touch slots
 # of the site while a release swaps or deploys the infrastructure. Any other error fails at once.
 # stdout passes through, so x=$(retry_on_conflict az ...) works; stderr is shown on every attempt.
+#
+#   retry_on_conflict [--before-retry <check> [<arg>...] --] <command> [<arg>...]
+#
+# Without --before-retry, only for a command that is safe to run twice (a deployment, a delete).
+# An error does not prove the attempt changed nothing, and a swap is not safe to run twice: a
+# second swap undoes the first. So the swaps pass a check, which runs after each wait, just before
+# the command would run again, and prints one word on stdout:
+#   retry  the slots are as they were before the failed attempt: run the command again;
+#   done   the failed attempt took effect after all: return 0 without running it again;
+# anything else, or a non-zero exit, stops with the failed attempt's exit status.
+#
+# A conflict is: "409" as a number of its own (not inside a correlation id), "another operation is
+# in progress", or the ARM error code Conflict ("(Conflict)", "Code: Conflict", "code": "Conflict");
+# not the word "conflict" anywhere in a message.
 # Optional: RETRY_ATTEMPTS (attempts in all, a whole number from 1, default 5), RETRY_WAIT_SECONDS
 # (a whole number from 0, default 20; the wait grows by it each time: 20s, 40s, 60s, 80s). Any
 # other value, empty included, falls back to the default with a warning.
 retry_on_conflict() {
-  local attempts step attempt=1 status err
+  local attempts step attempt=1 status err has_check=false check_out
+  local -a check
+  if [ "${1:-}" = --before-retry ]; then
+    shift
+    has_check=true
+    check=()
+    while [ $# -gt 0 ] && [ "$1" != -- ]; do
+      check[${#check[@]}]=$1
+      shift
+    done
+    if [ $# -eq 0 ] || [ "${#check[@]}" -eq 0 ]; then
+      log "::error::retry_on_conflict: --before-retry needs a check, then -- before the command."
+      return 2
+    fi
+    shift
+  fi
+  if [ $# -eq 0 ]; then
+    log "::error::retry_on_conflict: no command to run."
+    return 2
+  fi
   attempts=${RETRY_ATTEMPTS-5}
   if ! [[ "$attempts" =~ ^[0-9]+$ ]] || [ "$((10#$attempts))" -lt 1 ]; then
     log "::warning::RETRY_ATTEMPTS is '$attempts', not a whole number from 1: using 5."
@@ -176,14 +209,58 @@ retry_on_conflict() {
       rm -f "$err"
       return 0
     fi
-    # "409" only as a number of its own, not inside a correlation id.
     if [ "$attempt" -ge "$attempts" ] \
-      || ! grep -qiE 'conflict|another operation is in progress|(^|[^0-9a-z])409([^0-9a-z]|$)' "$err"; then
+      || ! grep -qiE 'another operation is in progress|(^|[^0-9a-z])409([^0-9a-z]|$)|\(conflict\)|(^|[^a-z])code"?[[:space:]]*:[[:space:]]*"?conflict([^a-z]|$)' "$err"; then
       rm -f "$err"
       return "$status"
     fi
-    log "::warning::Another operation on the site is in progress (attempt $attempt of $attempts); trying again in $((step * attempt))s."
+    log "::warning::Another operation on the site is in progress (attempt $attempt of $attempts); waiting $((step * attempt))s before trying again."
     sleep $((step * attempt))
     attempt=$((attempt + 1))
+    if [ "$has_check" = true ]; then
+      check_out=$("${check[@]}") || check_out=""
+      case "$check_out" in
+        retry) ;;
+        done)
+          log "The failed attempt took effect after all: not running it again."
+          rm -f "$err"
+          return 0
+          ;;
+        *)
+          log "::error::Not trying again: the check before the retry could not confirm that the failed attempt changed nothing (see above)."
+          rm -f "$err"
+          return "$status"
+          ;;
+      esac
+    fi
   done
+}
+
+# The check for retry_on_conflict --before-retry around the release swap (staging into production).
+# $1 is the image this run deployed to staging (<registry>/<name>:<tag>). It compares the slots'
+# configured images (linuxFxVersion) and prints done when production already runs that image (the
+# failed swap went through), retry when staging still runs it and production does not (nothing
+# was swapped), and nothing, exiting 1, when the slots hold anything else.
+release_swap_retry_check() {
+  local image=$1 production staging
+  production=$(slot_linux_fx_version production) || {
+    log "Could not read the image of production (the az error is above)."
+    return 1
+  }
+  if [ "$production" = "DOCKER|$image" ]; then
+    log "Production already runs $image: the swap went through."
+    echo "done"
+    return 0
+  fi
+  staging=$(slot_linux_fx_version staging) || {
+    log "Could not read the image of the staging slot (the az error is above)."
+    return 1
+  }
+  if [ "$staging" = "DOCKER|$image" ]; then
+    log "Staging still runs $image and production '${production:-nothing}': nothing was swapped."
+    echo retry
+    return 0
+  fi
+  log "::error::Not swapping again: staging runs '${staging:-nothing}' and production '${production:-nothing}'; neither is '$image', which this run deployed. Something else changed the slots."
+  return 1
 }

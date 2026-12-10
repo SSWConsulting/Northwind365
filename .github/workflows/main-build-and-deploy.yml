@@ -309,13 +309,18 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
 
       # App Service warms staging up on /health (WEBSITE_SWAP_WARMUP_PING_PATH) before it swaps.
-      # A PR preview job or the sweep may be changing a slot of the same site: retry on a conflict.
+      # A PR preview job or the sweep may be changing a slot of the same site: retry on a conflict,
+      # but only while staging still runs this run's image and production does not (a second swap
+      # would undo the first). If production already runs it, the swap went through: done.
       - name: Swap
         id: swap
+        env:
+          IMAGE: ${{ needs.deploy-staging.outputs.image }}
         run: |
           set -euo pipefail
           source infra/scripts/lib/common.sh
-          retry_on_conflict az webapp deployment slot swap --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
+          retry_on_conflict --before-retry release_swap_retry_check "$IMAGE" -- \
+            az webapp deployment slot swap --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
             --slot staging --target-slot production --only-show-errors
 
       - name: Production URL
