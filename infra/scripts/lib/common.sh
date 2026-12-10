@@ -160,15 +160,17 @@ wait_for_version() {
 #   retry  the slots are as they were before the failed attempt: run the command again;
 #   done   the failed attempt took effect after all: return 0 without running it again;
 # anything else, or a non-zero exit, stops with the failed attempt's exit status.
+# The check also runs once when no retry will follow (the last attempt failed, or the error is not
+# a conflict): done still returns 0, so a swap that went through is smoke tested, not left alone.
 #
 # A conflict is: "409" as a number of its own (not inside a correlation id), "another operation is
 # in progress", or the ARM error code Conflict ("(Conflict)", "Code: Conflict", "code": "Conflict");
 # not the word "conflict" anywhere in a message.
-# Optional: RETRY_ATTEMPTS (attempts in all, a whole number from 1, default 5), RETRY_WAIT_SECONDS
-# (a whole number from 0, default 20; the wait grows by it each time: 20s, 40s, 60s, 80s). Any
-# other value, empty included, falls back to the default with a warning.
+# Optional: RETRY_ATTEMPTS (attempts in all, a whole number from 1 to 999, default 5),
+# RETRY_WAIT_SECONDS (a whole number from 0 to 9999, default 20; the wait grows by it each time:
+# 20s, 40s, 60s, 80s). Any other value, empty included, falls back to the default with a warning.
 retry_on_conflict() {
-  local attempts step attempt=1 status err has_check=false check_out
+  local attempts step attempt=1 status err has_check=false check_out conflict
   local -a check
   if [ "${1:-}" = --before-retry ]; then
     shift
@@ -189,14 +191,14 @@ retry_on_conflict() {
     return 2
   fi
   attempts=${RETRY_ATTEMPTS-5}
-  if ! [[ "$attempts" =~ ^[0-9]+$ ]] || [ "$((10#$attempts))" -lt 1 ]; then
-    log "::warning::RETRY_ATTEMPTS is '$attempts', not a whole number from 1: using 5."
+  if ! [[ "$attempts" =~ ^[0-9]{1,3}$ ]] || [ "$((10#$attempts))" -lt 1 ]; then
+    log "::warning::RETRY_ATTEMPTS is '$attempts', not a whole number from 1 to 999: using 5."
     attempts=5
   fi
   attempts=$((10#$attempts))
   step=${RETRY_WAIT_SECONDS-20}
-  if ! [[ "$step" =~ ^[0-9]+$ ]]; then
-    log "::warning::RETRY_WAIT_SECONDS is '$step', not a whole number from 0: using 20."
+  if ! [[ "$step" =~ ^[0-9]{1,4}$ ]]; then
+    log "::warning::RETRY_WAIT_SECONDS is '$step', not a whole number from 0 to 9999: using 20."
     step=20
   fi
   step=$((10#$step))
@@ -209,9 +211,20 @@ retry_on_conflict() {
       rm -f "$err"
       return 0
     fi
-    if [ "$attempt" -ge "$attempts" ] \
-      || ! grep -qiE 'another operation is in progress|(^|[^0-9a-z])409([^0-9a-z]|$)|\(conflict\)|(^|[^a-z])code"?[[:space:]]*:[[:space:]]*"?conflict([^a-z]|$)' "$err"; then
+    conflict=false
+    if grep -qiE 'another operation is in progress|(^|[^0-9a-z])409([^0-9a-z]|$)|\(conflict\)|(^|[^a-z])code"?[[:space:]]*:[[:space:]]*"?conflict([^a-z]|$)' "$err"; then
+      conflict=true
+    fi
+    if [ "$conflict" = false ] || [ "$attempt" -ge "$attempts" ]; then
       rm -f "$err"
+      # No retry follows. An error does not prove the attempt changed nothing, so ask once.
+      if [ "$has_check" = true ]; then
+        check_out=$("${check[@]}") || check_out=""
+        if [ "$check_out" = "done" ]; then
+          log "The command reported an error but took effect: carrying on."
+          return 0
+        fi
+      fi
       return "$status"
     fi
     log "::warning::Another operation on the site is in progress (attempt $attempt of $attempts); waiting $((step * attempt))s before trying again."
