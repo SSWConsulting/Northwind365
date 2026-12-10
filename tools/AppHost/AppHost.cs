@@ -1,6 +1,6 @@
 using AppHost.Commands;
 
-// Local orchestration only. Azure is deployed from the container image and Bicep in infra/, not from this AppHost.
+// Local orchestration only. Deployments run the container image (Dockerfile), never this AppHost.
 var builder = DistributedApplication.CreateBuilder(args);
 
 // SQL Server runs locally as a container that outlives the AppHost, so its data survives restarts

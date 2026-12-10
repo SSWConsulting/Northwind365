@@ -20,7 +20,7 @@ tests/
 ├── Domain.UnitTests/
 ├── WebUI.IntegrationTests/
 docker/              # Container entrypoint, CI smoke-test compose file and its row-count helper
-infra/scripts/       # publish.sh, smoke-test.sh (shared by CI and the deployment workflows)
+infra/scripts/       # publish.sh, smoke-test.sh (CI runs them; workflows reuse them rather than copy them)
 Dockerfile           # Runtime-only image built from publish output
 ```
 
