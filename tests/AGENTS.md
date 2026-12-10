@@ -19,7 +19,7 @@ Pass the project as a positional path: `dotnet test tests/<Project>`. `dotnet te
 
 Location: `tests/WebUI.IntegrationTests/`
 
-- `Endpoints/<Area>/` - HTTP-level tests per area (`Auth`, `Categories`, `Customers`, `OpenApi`, `Products`, `Site`). `Site/SiteLayoutTests` covers the marketing site at the root, 404s for application paths at the root, the `/app` redirects, the marketing `Content-Security-Policy` (present at the root, absent under `/app`) and `/health`. `Site/MarketingSiteFileTests` and `Middleware/AppCanonicalPathTests` do not derive from `IntegrationTestBase` and need no Docker: the first checks the copied pages for inline or disallowed scripts, the second runs `UseAppCanonicalPath` on a `DefaultHttpContext`, including an outer path base. Class names are `<UseCase>CommandTests` / `<UseCase>QueryTests` (for example `CreateCustomerCommandTests`, `GetProductsListQueryTests`)
+- `Endpoints/<Area>/` - HTTP-level tests per area (`Auth`, `Categories`, `Customers`, `OpenApi`, `Orders`, `Products`, `Site`). `Site/SiteLayoutTests` covers the marketing site at the root, 404s for application paths at the root, the `/app` redirects, the marketing `Content-Security-Policy` (present at the root, absent under `/app`) and `/health`. `Site/MarketingSiteFileTests` and `Middleware/AppCanonicalPathTests` do not derive from `IntegrationTestBase` and need no Docker: the first checks the copied pages for inline or disallowed scripts, the second runs `UseAppCanonicalPath` on a `DefaultHttpContext`, including an outer path base. Class names are `<UseCase>CommandTests` / `<UseCase>QueryTests` (for example `CreateCustomerCommandTests`, `GetProductsListQueryTests`)
 - `Persistence/` - `ModelTests` checks both contexts have no pending model changes
 - `MigrationService/` - `NorthwindDbContextInitializerTests` runs the real seeder
 - `Common/Factories/` - Bogus-based factories (`CustomerFactory`, `ProductFactory`, `CategoryFactory`, `SupplierFactory`, `ShipperFactory`, `OrderFactory`) used to arrange data
@@ -51,7 +51,7 @@ public class CreateCustomerCommandTests(TestingDatabaseFixture fixture) : Integr
 The application is served under the `/app` path base, but tests call `"/api/..."`: the anonymous and authenticated clients send every request through `AppPathBaseHandler`, which prefixes `/app`. Do not write `/app` in those test URLs.
 
 Helpers on `IntegrationTestBase`:
-- `GetAnonymousClient()` - unauthenticated `HttpClient`, requests prefixed with `/app`; follows redirects and keeps cookies like `CreateClient()`. `/api/customers` and `/api/categories` return 401 for it; the `/api/products` reads allow anonymous access and its create, update and delete return 401
+- `GetAnonymousClient()` - unauthenticated `HttpClient`, requests prefixed with `/app`; follows redirects and keeps cookies like `CreateClient()`. `/api/customers`, `/api/categories` and `/api/orders` return 401 for it; the `/api/products` reads allow anonymous access and its create, update and delete return 401
 - `GetAuthenticatedClientAsync()` - awaited; registers `TestUserEmail` through `/api/auth/register`, logs in through `/api/auth/login` and returns a client with the bearer token
 - `GetSiteClient()` - client for the whole site: no `/app` prefix and no automatic redirects. Use it for paths at the root (marketing site, `/health`) and to assert redirects
 - `GetQueryable<T>()` - no-tracking `IQueryable<T>` on `NorthwindDbContext` to verify database state

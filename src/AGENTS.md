@@ -13,7 +13,7 @@ Conventions, migrations and coding patterns for the Domain, Application, Infrast
 - **MediatR pipeline** - Registered explicitly in `src/Application/DependencyInjection.cs`: `LoggingBehaviour<>` as a request pre-processor (MediatR does not auto-register pre/post processors during assembly scanning), then the unhandled-exception, validation and performance behaviours. A new pre/post processor must be added there by hand
 - **Namespaces** - `Northwind.<Layer>`
 - **Awesome Assertions** - Use `Should()` syntax in tests
-- **New use cases** - Copy the shape of existing use cases in `src/Application/UseCases/{Categories,Customers,Products}/`
+- **New use cases** - Copy the shape of existing use cases in `src/Application/UseCases/{Categories,Customers,Orders,Products}/`
 
 ## EF Migrations
 
@@ -164,7 +164,7 @@ Domain methods that can reject input return `ErrorOr<T>` with errors from `{Feat
 
 All routes are relative to the `/app` path base (see "Site layout and pipeline order" below): a route mapped as `api/customers` is served at `/app/api/customers`. Do not add `app` to route templates.
 
-Location: `src/WebUI/Endpoints/{Feature}Endpoints.cs` (`CategoryEndpoints`, `CustomerEndpoints`, `ProductEndpoints`). Each file builds a group with `app.MapApiGroup("customers")` (route prefix `api/`, tag, defined in `Extensions/WebApplicationExt.cs`) and sets authorization on the group: `RequireAuthorization()` for all three. The product read endpoints (list, detail, CSV download) add `AllowAnonymous()` to opt out, so product writes need a login and any new product endpoint is protected by default. Endpoints must not reference the DbContext (architecture test); they send a MediatR request and map the result. From `CustomerEndpoints`:
+Location: `src/WebUI/Endpoints/{Feature}Endpoints.cs` (`CategoryEndpoints`, `CustomerEndpoints`, `OrderEndpoints`, `ProductEndpoints`). Each file builds a group with `app.MapApiGroup("customers")` (route prefix `api/`, tag, defined in `Extensions/WebApplicationExt.cs`) and sets authorization on the group: `RequireAuthorization()` for all four. `OrderEndpoints` is read-only: one `GET /api/orders` (`GetOrdersList`), newest first, built from `OrderSpec.NewestFirst()` and a single projection query. The product read endpoints (list, detail, CSV download) add `AllowAnonymous()` to opt out, so product writes need a login and any new product endpoint is protected by default. Endpoints must not reference the DbContext (architecture test); they send a MediatR request and map the result. From `CustomerEndpoints`:
 
 ```csharp
 group
