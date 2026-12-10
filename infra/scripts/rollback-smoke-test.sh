@@ -13,7 +13,7 @@
 # Run it from the repository's checkout. It needs the history of the default branch: the release
 # workflow checks out with fetch-depth 0 on a rollback; otherwise it tries to fetch it from origin.
 # Needs: DEFAULT_BRANCH (for example main). Optional: SMOKE_TIMEOUT_SECONDS (default 600),
-# RUNNER_TEMP (where the old smoke test is written).
+# RUNNER_TEMP (where the old infra/scripts folder is extracted).
 set -euo pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
@@ -58,16 +58,18 @@ case "$mode" in
     [ $# -eq 3 ] || fail "$usage"
     url=${3%/}
     check_on_default_branch
-    dir=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rollback-smoke.XXXXXX")
     if git cat-file -e "$commit:infra/scripts/smoke-test.sh" 2>/dev/null; then
-      git show "$commit:infra/scripts/smoke-test.sh" > "$dir/smoke-test.sh"
+      # The whole infra/scripts folder as it was then, so the old smoke test finds any file next to
+      # it that it sources or runs.
+      dir=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rollback-smoke.XXXXXX")
+      trap 'rm -rf "$dir"' EXIT
+      git archive "$commit" infra/scripts | tar -x -C "$dir" \
+        || fail "Could not extract infra/scripts as it was at $commit (the error is above)."
       log "Running the smoke test of $commit (infra/scripts/smoke-test.sh as it was then)"
       status=0
-      bash "$dir/smoke-test.sh" "$url" "$commit" || status=$?
-      rm -rf "$dir"
+      bash "$dir/infra/scripts/smoke-test.sh" "$url" "$commit" || status=$?
       exit "$status"
     fi
-    rm -rf "$dir"
     log "::warning::$commit has no infra/scripts/smoke-test.sh, so only /version.txt and /health are checked."
     host=${url#https://}
     host=${host%%/*}
