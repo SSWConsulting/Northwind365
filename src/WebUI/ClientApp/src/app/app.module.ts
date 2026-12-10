@@ -1,4 +1,5 @@
 import { NgModule } from '@angular/core';
+import { PlatformLocation } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { AppRoutingModule } from './app.routing.module';
@@ -19,10 +20,13 @@ import { ModalModule } from 'ngx-bootstrap/modal';
 import { AppIconsModule } from './app.icons.module';
 import { ApiAuthorizationModule } from 'src/api-authorization/api-authorization.module';
 import { AuthorizeInterceptor } from 'src/api-authorization/authorize.interceptor';
-import { environment } from "../environments/environment";
 import { ToastrModule } from 'ngx-toastr';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+
+export function apiBaseUrlFactory(platformLocation: PlatformLocation): string {
+  return platformLocation.getBaseHrefFromDOM().replace(/\/$/, '');
+}
 
 @NgModule({
   declarations: [
@@ -48,7 +52,9 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
   ],
   providers: [
     { provide: HTTP_INTERCEPTORS, useClass: AuthorizeInterceptor, multi: true },
-    { provide: API_BASE_URL, useValue: environment.apiBaseUrl },
+    // The base href without its trailing slash ("/app"): root-relative, so the API is called on the same origin
+    // under the app's path base, and the AuthorizeInterceptor still treats it as same-origin.
+    { provide: API_BASE_URL, useFactory: apiBaseUrlFactory, deps: [PlatformLocation] },
     Client,
     provideHttpClient(withInterceptorsFromDi())
   ]
