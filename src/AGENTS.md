@@ -198,7 +198,7 @@ Debug builds of `src/WebUI` (without `SkipNSwag`) write `wwwroot/api/specificati
 1. Exception handler / HSTS
 2. `UseHealthChecks()` - `/health` (and `/health-report` in Development) at the site root, for the hosting health probe
 3. `UseHttpsRedirection()`
-4. `UseMarketingSite(SitePaths.App)` - a terminal branch for every path outside `/app`: default files, static files from `<output>/MarketingSite`, then `404.html` with status 404. Nothing at the root reaches routing
+4. `UseMarketingSite(SitePaths.App)` - a terminal branch for every path outside `/app`: default files, static files from `<output>/MarketingSite`, then `404.html` with status 404. Every response of the branch gets the marketing `Content-Security-Policy` (scripts from this origin and Google's tag only); `/app` responses do not. Nothing at the root reaches routing
 5. `UsePathBase(SitePaths.App)`, then `UseAppCanonicalPath()` - `/app` redirects to `/app/` and `/APP/x` to `/app/x` (308, query string kept)
 6. `UseRouting()` - explicit, after the path base. Without it `WebApplication` adds routing at the start of the pipeline, before `/app` is stripped, and no endpoint matches
 7. `UseStaticFiles()` (the SPA build in `wwwroot`), `UseAuthentication()`, `UseAuthorization()`, then the endpoints, `UseEventualConsistencyMiddleware()`, `MapDefaultEndpoints()` and `MapFallbackToFile("index.html")`

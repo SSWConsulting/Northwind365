@@ -76,6 +76,41 @@ public class SiteLayoutTests(TestingDatabaseFixture fixture) : IntegrationTestBa
     }
 
     [Theory]
+    [InlineData("/", HttpStatusCode.OK)]
+    [InlineData("/css/style.css", HttpStatusCode.OK)]
+    [InlineData("/js/analytics.js", HttpStatusCode.OK)]
+    [InlineData("/no-such-page", HttpStatusCode.NotFound)]
+    public async Task MarketingResponse_ShouldRestrictScriptSources(string path, HttpStatusCode expectedStatus)
+    {
+        // Arrange
+        var client = GetSiteClient();
+
+        // Act
+        var response = await client.GetAsync(path, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(expectedStatus);
+        response.Headers.GetValues("Content-Security-Policy").Should().ContainSingle()
+            .Which.Should().Contain("script-src 'self' https://www.googletagmanager.com;");
+    }
+
+    [Theory]
+    [InlineData("/app/api/products")]
+    [InlineData("/app/scalar/v1")]
+    public async Task AppResponse_ShouldNotGetTheMarketingSitePolicy(string path)
+    {
+        // Arrange
+        var client = GetSiteClient();
+
+        // Act
+        var response = await client.GetAsync(path, CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.Contains("Content-Security-Policy").Should().BeFalse();
+    }
+
+    [Theory]
     [InlineData("/app/api/products")]
     [InlineData("/app/favicon.ico")]
     public async Task AppPath_UnderAppPathBase_ShouldReturnOk(string path)

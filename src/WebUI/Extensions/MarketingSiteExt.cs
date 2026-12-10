@@ -18,10 +18,34 @@ public static class MarketingSiteExt
     private const string MarketingSiteFolder = "MarketingSite";
     private const string NotFoundPage = "404.html";
 
+    // The marketing pages share the application's origin, so any script on them can read the SPA's sessionStorage
+    // (refresh token). Only this origin's files and Google's tag may run; everything else is what index.html and
+    // 404.html load. The application under /app does not get this header.
+    private static readonly string ContentSecurityPolicy = string.Join("; ",
+        // Anything not listed below (fonts, media, manifests, workers): this origin only. The pages load no fonts
+        "default-src 'self'",
+        // js/analytics.js and gtag.js. No 'unsafe-inline': an injected inline script or event handler does not run
+        "script-src 'self' https://www.googletagmanager.com",
+        // Google's hosts here and in connect-src are its documented policy for "Google Analytics without any Ads
+        // features" (https://developers.google.com/tag-platform/security/guides/csp). Linking Ads or turning on
+        // Google Signals needs the longer list on that page.
+        // Our images; data: SVGs in bootstrap.min.css; GA image beacons
+        "img-src 'self' data: https://www.googletagmanager.com https://*.google-analytics.com",
+        // GA collection requests (fetch/sendBeacon)
+        "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com",
+        // Our style sheets; 'unsafe-inline' for the style="" attributes in the pages
+        "style-src 'self' 'unsafe-inline'",
+        // The two YouTube embeds in index.html
+        "frame-src https://www.youtube.com",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'self'");
+
     /// <summary>
     /// Serves the static marketing site for every request whose path is not under <paramref name="appPath"/>.
     /// The branch is terminal: a root path that is not a marketing file gets the 404 page, so nothing at the
-    /// root (for example <c>/api/...</c>) reaches routing.
+    /// root (for example <c>/api/...</c>) reaches routing. Every response of the branch carries a Content-Security-Policy.
     /// </summary>
     public static IApplicationBuilder UseMarketingSite(this IApplicationBuilder app, PathString appPath)
     {
@@ -32,6 +56,12 @@ public static class MarketingSiteExt
             context => !context.Request.Path.StartsWithSegments(appPath),
             site =>
             {
+                // First, so pages, assets and the 404 page all get it
+                site.Use((context, next) =>
+                {
+                    context.Response.Headers.ContentSecurityPolicy = ContentSecurityPolicy;
+                    return next(context);
+                });
                 site.UseDefaultFiles(new DefaultFilesOptions { FileProvider = fileProvider });
                 site.UseStaticFiles(new StaticFileOptions { FileProvider = fileProvider });
                 site.Run(context => WriteNotFoundAsync(context, fileProvider));

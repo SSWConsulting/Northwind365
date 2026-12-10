@@ -44,6 +44,7 @@ How it works (`src/WebUI/Program.cs`, `src/WebUI/Extensions/MarketingSiteExt.cs`
 - ❌ Pipeline order matters and is easy to break: the health checks, the marketing branch, the path base and the explicit `UseRouting()` must stay in that order
 - ❌ Endpoints mapped by shared code move under `/app` too: the Development-only `/alive` endpoint is now `/app/alive`
 - ❌ `/app/health` is not a health endpoint; it falls through to the SPA
+- ❌ The marketing pages share the application's origin, so any script on them can read the SPA's `sessionStorage`, where the refresh token is kept. They must not load untrusted script: every response of the marketing branch carries a `Content-Security-Policy` that allows scripts only from this origin and `https://www.googletagmanager.com`, with no inline script (the gtag bootstrap is `js/analytics.js`). Google Analytics is the one third-party script that remains, by decision; adding any other needs the same weighing and a policy change in `MarketingSiteExt`
 
 ## Pros and Cons of the Options
 
