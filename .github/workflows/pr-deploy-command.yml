@@ -170,6 +170,8 @@ jobs:
       pull-requests: write
     outputs:
       commented: ${{ steps.no-slot.outputs.commented }}
+    # Every step after "Check the PR again" runs only while it says proceed. A PR that closed during
+    # the build is torn down here and the job succeeds; a PR whose head moved on gets a comment.
     env:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       PR_NUMBER: ${{ needs.validate.outputs.pr_number }}
@@ -202,13 +204,23 @@ jobs:
       - name: Read the Azure resource names
         run: infra/scripts/azure-context.sh
 
+      # The build took minutes: the PR may have closed (its close job then found nothing to delete),
+      # or a newer commit may be the head now.
+      - name: Check the PR again
+        id: recheck
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: infra/scripts/pr-recheck.sh "$PR_NUMBER" "$HEAD_SHA" before-deploy
+
       - name: Check there is a free preview slot
         id: cap
+        if: steps.recheck.outputs.proceed == 'true'
         run: infra/scripts/pr-slot-cap.sh "$PR_NUMBER"
 
+      # Only for a real full cap. Any other failure of the check goes to notify-failure.
       - name: Say there is no free slot
         id: no-slot
-        if: failure() && steps.cap.outcome == 'failure'
+        if: failure() && steps.cap.outputs.full == 'true'
         env:
           SLOTS: ${{ steps.cap.outputs.slots }}
         run: |
@@ -217,20 +229,32 @@ jobs:
 
       - name: Build and push the image
         id: image
+        if: steps.recheck.outputs.proceed == 'true'
         run: infra/scripts/build-image.sh "pr-$PR_NUMBER-${HEAD_SHA:0:7}"
 
       - name: Deploy the preview
         id: up
+        if: steps.recheck.outputs.proceed == 'true'
         env:
           IMAGE: ${{ steps.image.outputs.image }}
         run: infra/scripts/pr-env-up.sh "$PR_NUMBER" "$IMAGE" "$HEAD_SHA"
 
       - name: Smoke test
+        if: steps.recheck.outputs.proceed == 'true'
         env:
           URL: ${{ steps.up.outputs.url }}
         run: infra/scripts/smoke-test.sh "$URL" "$HEAD_SHA"
 
+      # A PR that closed while this deployed is torn down now, not by the daily sweep.
+      - name: Check the PR again before saying it is ready
+        id: recheck-ready
+        if: steps.recheck.outputs.proceed == 'true'
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: infra/scripts/pr-recheck.sh "$PR_NUMBER" "$HEAD_SHA" before-comment
+
       - name: Comment the preview URL
+        if: steps.recheck-ready.outputs.proceed == 'true'
         env:
           URL: ${{ steps.up.outputs.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
