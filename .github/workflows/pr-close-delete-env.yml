@@ -1,8 +1,9 @@
 name: pr-close-delete-env
 
 # Deletes a PR's preview (slot pr-<n>, database northwind-pr-<n>, image tags pr-<n>-*) when the PR
-# closes or merges. pull_request_target runs the default branch's workflow and scripts; nothing
-# from the PR is checked out. Run it by hand to remove a preview of an open PR.
+# closes or merges. pull_request_target runs the workflow and scripts of the PR's base branch (as
+# it is now, not the PR's head); nothing from the PR is checked out. Run it by hand to remove a
+# preview of an open PR, or of a closed PR whose base was no longer the default branch.
 
 on:
   pull_request_target:
@@ -19,12 +20,16 @@ permissions: {}
 jobs:
   delete:
     name: Delete PR preview
-    # Previews only exist for same-repo PRs; skip fork PRs quietly. No check of the base branch:
-    # a PR retargeted after /deploy still has its preview, and pr-env-down.sh is idempotent.
+    # Previews only exist for same-repo PRs into the default branch; skip the rest quietly.
+    # The base check is needed: for a PR into another branch, the run uses that branch as its ref,
+    # and the pr-preview environment only allows the default branch, so the job would be rejected.
+    # A PR retargeted away from the default branch after /deploy keeps its preview until the daily
+    # sweep (or until someone runs this workflow by hand with its number).
     if: >-
       vars.AZURE_DEPLOY_ENABLED == 'true' &&
       (github.event_name == 'workflow_dispatch' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
+       (github.event.pull_request.base.ref == github.event.repository.default_branch &&
+        github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: pr-preview
@@ -38,7 +43,8 @@ jobs:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
     steps:
-      # The default branch only (pull_request_target checks out the base by default).
+      # The base branch, which the condition above makes the default branch (pull_request_target
+      # checks out the base by default). Never the PR.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
