@@ -240,9 +240,9 @@ GITHUB_REPOSITORY=SSWConsulting/Northwind365 infra/scripts/pr-env-sweep.sh
 
 | Symptom | Fix |
 |---|---|
-| No reply to `/deploy` | The comment must be `/deploy`, or start with `/deploy` and a space or a new line. Check `AZURE_DEPLOY_ENABLED` is `true`. A closed PR gets no reply. Look at Actions → pr-deploy-command. |
-| "Not deploying `<sha>`: the PR head is now …" | Someone pushed while it built. | Check the new commits, then comment `/deploy` again. |
-| Daily sweep fails: "a database … that is not a PR preview's" | A database on the preview server that no PR owns. | Find out who made it, then delete it by hand (the error has the command). |
+| No reply to `/deploy` | The comment must be `/deploy`, or start with `/deploy` and a space or a new line. Check `AZURE_DEPLOY_ENABLED` is `true`. The gate (comment-command-gate at the pinned commit, `gate.sh`) replies to only two refusals: a commenter without write access, and a PR from a fork (or a deleted fork). It refuses without a reply when the PR is closed (after the role check, so a commenter with write access gets no reply on a closed PR), when the comment is on an issue, and when a GitHub API call in the gate fails; then the workflow posts nothing either. Look at Actions → pr-deploy-command. |
+| "Not deploying `<sha>`: the PR head is now …" | Someone pushed while it built. Check the new commits, then comment `/deploy` again. |
+| Daily sweep fails: "a database … that is not a PR preview's" | A database on the preview server that no PR owns. Find out who made it, then delete it by hand (the error has the command). |
 | "needs write access" | Ask a maintainer to comment `/deploy`. |
 | "No PR preview slot is free" | Close an old PR, or run pr-close-delete-env for it. |
 | Preview shows "Login failed" | The same SQL `sid` issue as production (Troubleshooting). It affects the preview server too. |

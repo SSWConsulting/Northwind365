@@ -70,7 +70,9 @@ jobs:
           min_role: write
           require_same_repo_branch: "true"
           deny_message: "🛑 Sorry @{commenter} - `{command}` needs {role} access to this repo. Ask a maintainer to run it."
-          refuse_message: "🛑 Sorry @{commenter} - `{command}` can't run on this PR because {reason}. PR previews only run for branches in this repo."
+          # The gate fills {reason} (at this commit: a fork, or a deleted fork). Keep the text true
+          # for any reason a later gate version may add.
+          refuse_message: "🛑 Sorry @{commenter} - `{command}` can't run on this PR because {reason}. PR previews only run for open PRs from a branch in this repo into the default branch."
 
       - name: Resolve the PR and its head commit
         id: resolve
