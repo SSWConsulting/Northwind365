@@ -22,4 +22,10 @@ public class UserManagerService(UserManager<ApplicationUser> userManager) : IUse
 
         return null;
     }
+
+    public async Task<string?> FindUserIdByNameAsync(string userName)
+    {
+        var user = await userManager.FindByNameAsync(userName);
+        return user?.Id;
+    }
 }
