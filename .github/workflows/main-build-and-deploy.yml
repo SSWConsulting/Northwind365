@@ -1,8 +1,9 @@
 name: main-build-and-deploy
 
-# Release: build -> image -> staging slot -> smoke test -> swap -> smoke test production.
+# Release: build -> (infrastructure, if its inputs changed) -> image -> staging slot -> smoke test
+# -> swap -> smoke test production.
 # Rollback: run it by hand with image_tag set to an earlier sha-<commit> tag. That skips the build
-# and releases the existing image through staging and the swap in the same way.
+# and the infrastructure, and releases the existing image through staging and the swap in the same way.
 
 on:
   push:
@@ -20,8 +21,12 @@ on:
 
 permissions: {}
 
+# Every workflow that changes the production web app or its infrastructure (this one and main-infra)
+# shares this group, so they never overlap. A running release is never cancelled. GitHub keeps at
+# most one more run waiting in the group: when another queues, the waiting one is cancelled (see
+# infra/README.md, "Two quick merges").
 concurrency:
-  group: release
+  group: azure-production
   cancel-in-progress: false
 
 jobs:
@@ -34,14 +39,83 @@ jobs:
     with:
       artifact_name: publish
 
+  changes:
+    name: Check for infrastructure changes
+    if: vars.AZURE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      infra: ${{ steps.decide.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROLLBACK_TAG: ${{ inputs.image_tag }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ROLLBACK_TAG:-}" ]; then
+            # A rollback only changes the image. It must work even when the infrastructure is broken.
+            echo "Rollback: not deploying the infrastructure."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            infra/scripts/infra-changed.sh "$COMMIT_SHA"
+          fi
+
+  infra:
+    name: Deploy infrastructure
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    # What-if (a few minutes) and the deployment (about 10 minutes, longer the first time).
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Load .github/.env
+        run: grep -Ev '^\s*(#|$)' .github/.env >> "$GITHUB_ENV"
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if
+        run: infra/scripts/deploy-infra.sh --what-if
+
+      - name: Deploy
+        run: infra/scripts/deploy-infra.sh
+
   deploy-staging:
     name: Deploy to staging
-    needs: build
-    # Runs after a build, or without one for a rollback.
+    needs: [build, changes, infra]
+    # Runs after a build, or without one for a rollback; and after the infrastructure, if it deployed.
     if: >-
       !cancelled() && vars.AZURE_DEPLOY_ENABLED == 'true' &&
+      needs.changes.result == 'success' &&
+      (needs.infra.result == 'success' || needs.infra.result == 'skipped') &&
       (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.image_tag != ''))
     runs-on: ubuntu-latest
+    # Image build and push (up to ~10 min) + the slot wait (DEPLOY_TIMEOUT_SECONDS) + the smoke
+    # test wait (SMOKE_TIMEOUT_SECONDS) + logs: about 40 minutes at worst.
     timeout-minutes: 60
     environment:
       name: staging
@@ -57,6 +131,8 @@ jobs:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       ROLLBACK_TAG: ${{ inputs.image_tag }}
       COMMIT_SHA: ${{ github.sha }}
+      DEPLOY_TIMEOUT_SECONDS: 900
+      SMOKE_TIMEOUT_SECONDS: 600
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,33 +175,6 @@ jobs:
       - name: Read the Azure resource names
         run: infra/scripts/azure-context.sh
 
-      # A push that changes infra and code starts main-infra too. Let it finish first, so the
-      # new image never runs against the old infrastructure (app settings, database).
-      - name: Wait for main-infra on this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          deadline=$((SECONDS + 45 * 60))
-          while :; do
-            running=$(gh run list --repo "$REPO" --workflow main-infra.yml --commit "$COMMIT_SHA" \
-              --json status --jq '[.[] | select(.status != "completed")] | length')
-            [ "$running" -eq 0 ] && break
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::main-infra is still running on $COMMIT_SHA after 45 minutes."
-              exit 1
-            fi
-            echo "main-infra is running on this commit; waiting"
-            sleep 30
-          done
-          failed=$(gh run list --repo "$REPO" --workflow main-infra.yml --commit "$COMMIT_SHA" \
-            --json conclusion --jq '[.[] | select(.conclusion == "failure")] | length')
-          if [ "$failed" -gt 0 ]; then
-            echo "::error::main-infra failed on $COMMIT_SHA. Fix the infrastructure first, then re-run this workflow."
-            exit 1
-          fi
-
       - name: Build and push the image
         id: image
         env:
@@ -165,7 +214,8 @@ jobs:
     needs: deploy-staging
     if: ${{ !cancelled() && needs.deploy-staging.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The swap with its warm-up (up to ~15 min) + the smoke test wait (SMOKE_TIMEOUT_SECONDS).
+    timeout-minutes: 45
     environment:
       name: production
       url: ${{ steps.url.outputs.url }}
@@ -175,6 +225,7 @@ jobs:
     env:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       VERSION: ${{ needs.deploy-staging.outputs.version }}
+      SMOKE_TIMEOUT_SECONDS: 600
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
