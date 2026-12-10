@@ -24,7 +24,12 @@ public class OrderDto
 
     public int LineCount { get; init; }
 
-    /// <summary>Sum of unit price x quantity less the line discount, over all lines. Freight is not included.</summary>
+    /// <summary>
+    /// Sum of unit price x quantity less the line discount, over all lines. Freight is not included.
+    /// SQL Server works this out in <c>money</c>, so the discount multiplier (1 - discount) is rounded to
+    /// four decimal places: exact for discounts such as 0.125, not for more than four decimals. The discount
+    /// is stored as a <c>real</c> (single precision).
+    /// </summary>
     public decimal Total { get; init; }
 }
 

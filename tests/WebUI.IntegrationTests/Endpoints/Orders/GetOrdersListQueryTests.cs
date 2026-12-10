@@ -76,6 +76,61 @@ public class GetOrdersListQueryTests(TestingDatabaseFixture fixture) : Integrati
     }
 
     [Fact]
+    public async Task Query_ShouldNotRoundTheDiscountToTwoDecimalPlaces()
+    {
+        // Arrange: 3 x 10.00 less 12.5% is 26.25; a multiplier rounded to 0.88 would give 26.40
+        var customer = CustomerFactory.Generate();
+        var shipper = ShipperFactory.Generate();
+        var product = ProductFactory.Generate();
+        await AddAsync(customer);
+        await AddAsync(shipper);
+        await AddAsync(product);
+        var address = Address.Create("1 Test Street", "Sydney", "NSW", new PostCode("2000"), new Country("Australia"));
+        var order = Order.Create(customer.Id, null, new DateTime(2024, 1, 10), new DateTime(2024, 1, 20),
+            new DateTime(2024, 1, 15), shipper.Id, 1m, "Ship", address);
+        order.AddOrderDetails(product.Id, 10m, 3, 0.125f);
+        await AddAsync(order);
+        var client = await GetAuthenticatedClientAsync();
+
+        // Act
+        var response = await client.GetAsync("/api/orders", CancellationToken);
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var vm = await response.Content.ReadFromJsonAsync<OrdersListVm>(CancellationToken);
+        vm.Should().NotBeNull();
+        vm.Orders.Should().ContainSingle().Which.Total.Should().Be(26.25m);
+    }
+
+    [Fact]
+    public async Task Query_ShouldReturnTheHigherIdFirstWhenOrdersShareADate()
+    {
+        // Arrange: saved one after the other, so the second gets the higher id; ascending id would put it last
+        var customer = CustomerFactory.Generate();
+        var shipper = ShipperFactory.Generate();
+        var product = ProductFactory.Generate();
+        await AddAsync(customer);
+        await AddAsync(shipper);
+        await AddAsync(product);
+        var first = OrderFactory.Generate(customer, shipper, product);
+        await AddAsync(first);
+        var second = OrderFactory.Generate(customer, shipper, product);
+        await AddAsync(second);
+        first.OrderDate.Should().Be(second.OrderDate);
+        second.Id.Value.Should().BeGreaterThan(first.Id.Value);
+        var client = await GetAuthenticatedClientAsync();
+
+        // Act
+        var response = await client.GetAsync("/api/orders", CancellationToken);
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var vm = await response.Content.ReadFromJsonAsync<OrdersListVm>(CancellationToken);
+        vm.Should().NotBeNull();
+        vm.Orders.Select(o => o.OrderId).Should().Equal(second.Id.Value, first.Id.Value);
+    }
+
+    [Fact]
     public async Task Query_ShouldReturnCamelCaseJson()
     {
         // Arrange
