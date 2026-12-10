@@ -48,6 +48,14 @@ slot_linux_fx_version() {
   az_webapp "$1" config show --query linuxFxVersion --output tsv
 }
 
+# The commit a slot runs, from its image tag sha-<commit>. Empty if it runs anything else
+# (the placeholder before the first release, or a PR image).
+slot_release_version() {
+  local fx
+  fx=$(slot_linux_fx_version "$1") || return 1
+  printf '%s\n' "$fx" | sed -n 's/^DOCKER|.*:sha-\([0-9a-f]\{40\}\)$/\1/p'
+}
+
 # Print the tail of the slot's newest container logs. Never fails: it only adds context to a failure.
 print_container_logs() {
   local slot=$1 dir file found=false

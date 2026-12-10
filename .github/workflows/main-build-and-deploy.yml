@@ -1,7 +1,7 @@
 name: main-build-and-deploy
 
 # Release: build -> (infrastructure, if its inputs changed) -> image -> staging slot -> smoke test
-# -> swap -> smoke test production.
+# -> swap -> smoke test production (and swap back if that fails).
 # Rollback: run it by hand with image_tag set to an earlier sha-<commit> tag. That skips the build
 # and the infrastructure, and releases the existing image through staging and the swap in the same way.
 
@@ -214,8 +214,9 @@ jobs:
     needs: deploy-staging
     if: ${{ !cancelled() && needs.deploy-staging.result == 'success' }}
     runs-on: ubuntu-latest
-    # The swap with its warm-up (up to ~15 min) + the smoke test wait (SMOKE_TIMEOUT_SECONDS).
-    timeout-minutes: 45
+    # The swap with its warm-up (up to ~15 min) + the smoke test wait (SMOKE_TIMEOUT_SECONDS) + on a
+    # failure the swap back (up to ~15 min) and its version wait (DEPLOY_TIMEOUT_SECONDS): about 50 minutes.
+    timeout-minutes: 75
     environment:
       name: production
       url: ${{ steps.url.outputs.url }}
@@ -225,6 +226,7 @@ jobs:
     env:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       VERSION: ${{ needs.deploy-staging.outputs.version }}
+      DEPLOY_TIMEOUT_SECONDS: 600
       SMOKE_TIMEOUT_SECONDS: 600
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -244,6 +246,16 @@ jobs:
       - name: Read the Azure resource names
         run: infra/scripts/azure-context.sh
 
+      # What production runs now, so a failed release can be swapped back and checked.
+      - name: Record the production release
+        id: before
+        run: |
+          set -euo pipefail
+          source infra/scripts/lib/common.sh
+          previous=$(slot_release_version production)
+          echo "Production runs ${previous:-no release yet (the placeholder)}"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+
       # App Service warms staging up on /health (WEBSITE_SWAP_WARMUP_PING_PATH) before it swaps.
       - name: Swap
         run: |
@@ -255,14 +267,44 @@ jobs:
         run: echo "url=https://$APP_SERVICE_HOST_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test production
+        id: smoke
         env:
           URL: ${{ steps.url.outputs.url }}
         run: infra/scripts/smoke-test.sh "$URL" "$VERSION"
 
+      # Once, in this job only: nothing here starts another run, so a rollback cannot loop.
+      - name: Swap back
+        id: swap-back
+        if: failure() && steps.smoke.outcome == 'failure' && steps.before.outputs.previous != ''
+        env:
+          PREVIOUS: ${{ steps.before.outputs.previous }}
+        run: infra/scripts/swap-back.sh "$PREVIOUS"
+
       - name: Production container logs
         if: failure() && env.APP_SERVICE_NAME != ''
+        env:
+          # After a swap back the failed release runs in the staging slot.
+          LOG_SLOT: ${{ steps.swap-back.outcome == 'success' && 'staging' || 'production' }}
         run: |
           set -euo pipefail
           source infra/scripts/lib/common.sh
-          print_container_logs production
-          echo "::error::Production may be unhealthy. The previous release is now in the staging slot: swap back with 'az webapp deployment slot swap -g $AZURE_RESOURCE_GROUP -n $APP_SERVICE_NAME --slot staging --target-slot production' (see infra/README.md, Rollback)."
+          print_container_logs "$LOG_SLOT"
+
+      - name: Explain the failure
+        if: failure()
+        env:
+          SMOKE: ${{ steps.smoke.outcome }}
+          SWAP_BACK: ${{ steps.swap-back.outcome }}
+          PREVIOUS: ${{ steps.before.outputs.previous }}
+        run: |
+          swap_cmd="az webapp deployment slot swap -g $AZURE_RESOURCE_GROUP -n ${APP_SERVICE_NAME:-<app>} --slot staging --target-slot production"
+          if [ "$SMOKE" != "failure" ]; then
+            echo "::error::The release of $VERSION failed before its production smoke test. Check production now; see infra/README.md, Rollback."
+          elif [ "$SWAP_BACK" = "success" ]; then
+            echo "::error::$VERSION failed its smoke test in production, so it was swapped back. Production runs $PREVIOUS again and answers /health and /version.txt. $VERSION is in the staging slot for inspection."
+          elif [ -z "$PREVIOUS" ]; then
+            echo "::error::$VERSION failed its smoke test in production. There was no earlier release to swap back to. Fix it and release again."
+          else
+            echo "::error::$VERSION failed its smoke test in production and the swap back to $PREVIOUS failed or did not check out. Production may be broken. Swap by hand: '$swap_cmd' (infra/README.md, Rollback)."
+          fi
+          exit 1
