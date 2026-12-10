@@ -28,10 +28,17 @@ permissions: {}
 jobs:
   validate:
     name: Validate
+    # A cheap filter so other comments start no job: "/deploy", "/deploy <sha>", or "/deploy" on the
+    # first line of a longer comment (LF or CRLF). Expressions have no "\n" escape, hence fromJSON.
+    # startsWith and == ignore case; the gate below is the real check.
     if: >-
       vars.AZURE_DEPLOY_ENABLED == 'true' &&
       (github.event_name == 'workflow_dispatch' ||
-       (github.event.issue.pull_request && startsWith(github.event.comment.body, '/deploy')))
+       (github.event.issue.pull_request &&
+        (github.event.comment.body == '/deploy' ||
+         startsWith(github.event.comment.body, '/deploy ') ||
+         startsWith(github.event.comment.body, format('/deploy{0}', fromJSON('"\n"'))) ||
+         startsWith(github.event.comment.body, format('/deploy{0}', fromJSON('"\r"'))))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -104,7 +111,9 @@ jobs:
 
           # Optional pin: "/deploy <sha>" must name the PR head.
           if [ "$EVENT_NAME" = "issue_comment" ]; then
-            read -r _ pin _ <<< "$(printf '%s\n' "$COMMENT_BODY" | head -n 1)" || true
+            first_line=$(printf '%s\n' "$COMMENT_BODY" | head -n 1)
+            first_line=${first_line%$'\r'}  # a CRLF comment body
+            read -r _ pin _ <<< "$first_line" || true
             if [ -n "${pin:-}" ]; then
               pin=$(printf '%s' "$pin" | tr '[:upper:]' '[:lower:]')
               [[ "$pin" =~ ^[0-9a-f]{7,40}$ ]] \
