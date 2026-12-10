@@ -68,7 +68,7 @@ Aspire starts a SQL Server container, runs the migration service (applies the mi
 * OpenAPI document: `/app/openapi/v1.json`; the API itself is under `/app/api`
 * Health check: `/health` at the root
 
-The Aspire dashboard links the marketing site, the app and the API reference on the `api` resource.
+The Aspire dashboard links the marketing site, the app and the API reference on the `website` resource.
 
 The `WebUI` project doesn't start on its own unless `ConnectionStrings:Northwind` is set: the Aspire AppHost supplies it, and the migration service creates the database.
 

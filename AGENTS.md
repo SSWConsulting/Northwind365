@@ -24,7 +24,7 @@ infra/scripts/       # publish.sh, smoke-test.sh (CI runs them; workflows reuse 
 Dockerfile           # Runtime-only image built from publish output
 ```
 
-- `tools/AppHost/AppHost.cs` wires SQL Server (a persistent container locally), the `migrations` project and the `api` project, which waits for migrations to complete. It is for local runs only: nothing is deployed from it.
+- `tools/AppHost/AppHost.cs` wires SQL Server (a persistent container locally), the `migrations` project and the `website` project (WebUI: marketing site, SPA and API), which waits for migrations to complete. It is for local runs only: nothing is deployed from it.
 - `tools/MigrationService/Worker.cs` migrates Identity then Northwind, then seeds when `Seed:Enabled` is true (unset: only in Development) and exits. It creates a missing database unless `Database:CreateIfMissing` is false. Seeding holds a SQL Server session app lock on a connection of its own, so a second instance waits for the first to finish; if the lock is lost mid-seed, the migrator stops with a non-zero exit code rather than seed unlocked. Any failure or cancellation exits non-zero.
 
 **Dependency Flow**: WebUI → Application → Domain ← Infrastructure
@@ -39,7 +39,7 @@ Requires the .NET 11 SDK, Docker (SQL Server container), Node.js (`^20.19.0 || ^
 aspire run
 ```
 
-Aspire provisions SQL Server, runs the MigrationService (migrates both contexts, seeds in Development), then starts the API. In Development the seeder creates one login per seeded employee: `<firstname>.<lastname>@northwind` (lower case) with password `Northwind1!` (see `NorthwindDbContextInitializer.SeedUsersAsync`). On the API's HTTPS address (`https://localhost:44376` locally): the marketing site at `/`, the SPA at `/app/` (in Development SpaProxy redirects `/app/` to `ng serve` at `https://localhost:44427/app/`), the Scalar API reference at `/app/scalar/v1` and the OpenAPI document at `/app/openapi/v1.json`. `/health` stays at the root. The Aspire dashboard links all three pages.
+Aspire provisions SQL Server, runs the MigrationService (migrates both contexts, seeds in Development), then starts the `website` resource (WebUI). In Development the seeder creates one login per seeded employee: `<firstname>.<lastname>@northwind` (lower case) with password `Northwind1!` (see `NorthwindDbContextInitializer.SeedUsersAsync`). On its HTTPS address (`https://localhost:44376` locally): the marketing site at `/`, the SPA at `/app/` (in Development SpaProxy redirects `/app/` to `ng serve` at `https://localhost:44427/app/`), the Scalar API reference at `/app/scalar/v1` and the OpenAPI document at `/app/openapi/v1.json`. `/health` stays at the root. The Aspire dashboard links all three pages.
 
 ## Container
 

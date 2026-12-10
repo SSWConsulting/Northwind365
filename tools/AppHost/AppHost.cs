@@ -23,7 +23,7 @@ var migrationService = builder.AddDotnetProject("migrations", "../MigrationServi
     .WaitFor(sqlServer);
 
 builder
-    .AddDotnetProject("api", "../../src/WebUI/WebUI.csproj")
+    .AddDotnetProject("website", "../../src/WebUI/WebUI.csproj")
     .WithExternalHttpEndpoints()
     .WithReference(db)
     .WaitForCompletion(migrationService)
