@@ -113,6 +113,7 @@ public class SiteLayoutTests(TestingDatabaseFixture fixture) : IntegrationTestBa
     [Theory]
     [InlineData("/app/api/products")]
     [InlineData("/app/favicon.ico")]
+    [InlineData("/app/scalar/v1")]
     public async Task AppPath_UnderAppPathBase_ShouldReturnOk(string path)
     {
         // Arrange
