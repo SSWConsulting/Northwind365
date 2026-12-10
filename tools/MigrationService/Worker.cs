@@ -26,6 +26,10 @@ public class Worker(
     {
         using var activity = ActivitySource.StartActivity("Migrating database", ActivityKind.Client);
 
+        // Failed until proven otherwise: docker/entrypoint.sh starts the web app only when this process exits 0, and a
+        // cancelled run (SIGTERM, or a shutdown that times out waiting for this method) otherwise stops the host normally
+        Environment.ExitCode = 1;
+
         try
         {
             var sw = Stopwatch.StartNew();
@@ -62,6 +66,7 @@ public class Worker(
 
             sw.Stop();
             logger.LogInformation("DB creation and seeding took {ElapsedTime}", sw.Elapsed);
+            Environment.ExitCode = 0;
         }
         catch (Exception ex)
         {
