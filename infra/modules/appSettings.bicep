@@ -19,7 +19,14 @@ func appSettings(
     value: 'Server=tcp:${sqlServerFqdn},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;User Id=${identityClientId};Encrypt=True;'
   }
   {
-    // DefaultAzureCredential (and so the Azure Monitor exporter) picks the same identity.
+    // Tells DefaultAzureCredential and ManagedIdentityCredential (Azure.Identity) which user-assigned
+    // identity to use: the slots have no system-assigned one. No app code uses a token credential
+    // today (SQL names the identity in its connection string above); this is for the next Azure SDK
+    // client. The Azure Monitor exporter does not use it: UseAzureMonitor() with no Credential sends
+    // with the instrumentation key in APPLICATIONINSIGHTS_CONNECTION_STRING, which works because
+    // monitoring.bicep leaves local authentication on (DisableLocalAuth unset). Turning local
+    // authentication off would need a Credential in UseAzureMonitor() and a Monitoring Metrics
+    // Publisher role assignment for the identity.
     name: 'AZURE_CLIENT_ID'
     value: identityClientId
   }
