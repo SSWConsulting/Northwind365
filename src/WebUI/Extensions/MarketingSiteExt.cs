@@ -49,7 +49,7 @@ public static class MarketingSiteExt
     /// </summary>
     public static IApplicationBuilder UseMarketingSite(this IApplicationBuilder app, PathString appPath)
     {
-        var fileProvider = CreateFileProvider();
+        var fileProvider = CreateFileProvider(app.ApplicationServices);
 
         // StartsWithSegments uses the same rules as UsePathBase: whole segments, case-insensitive
         app.MapWhen(
@@ -105,12 +105,25 @@ public static class MarketingSiteExt
         return app;
     }
 
-    private static IFileProvider CreateFileProvider()
+    private static IFileProvider CreateFileProvider(IServiceProvider services)
     {
         // The files are linked Content in WebUI.csproj, copied next to the assembly. Tools that start the app without
         // them (build-time OpenAPI generation, 'dotnet ef') get an empty provider instead of an exception.
         var root = Path.Combine(AppContext.BaseDirectory, MarketingSiteFolder);
-        return Directory.Exists(root) ? new PhysicalFileProvider(root) : new NullFileProvider();
+        if (Directory.Exists(root))
+            return new PhysicalFileProvider(root);
+
+        // Otherwise every root URL is an empty 404 while /health stays healthy: say so once at startup
+        if (!BuildTimeTools.IsRunning)
+        {
+            services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger(typeof(MarketingSiteExt))
+                .LogWarning(
+                    "The marketing site folder {MarketingSitePath} does not exist, so every path outside {AppPath} returns 404",
+                    root, SitePaths.App);
+        }
+
+        return new NullFileProvider();
     }
 
     private static async Task WriteNotFoundAsync(HttpContext context, IFileProvider fileProvider)

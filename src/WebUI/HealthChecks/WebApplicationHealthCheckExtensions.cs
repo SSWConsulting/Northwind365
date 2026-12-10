@@ -1,4 +1,3 @@
-using System.Reflection;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +10,6 @@ namespace Northwind.WebUI.HealthChecks;
 
 public static class WebApplicationHealthCheckExtensions
 {
-    // Entry assembly when 'Microsoft.Extensions.ApiDescription.Server' starts the app at build time to
-    // generate the OpenAPI document. No database is configured in that case.
-    private const string BuildTimeDocumentGenerator = "GetDocument.Insider";
-
     public static WebApplication UseHealthChecks(this WebApplication app)
     {
         // Basic Healthy/Degraded/Unhealthy result
@@ -43,7 +38,7 @@ public static class WebApplicationHealthCheckExtensions
         {
             // Tools that start the app without a database: the build-time OpenAPI generator, and 'dotnet ef',
             // which builds the host only to create the DbContexts. Skip the health checks for them.
-            if (Assembly.GetEntryAssembly()?.GetName().Name == BuildTimeDocumentGenerator || EF.IsDesignTime)
+            if (BuildTimeTools.IsRunning)
                 return;
 
             throw new InvalidOperationException(

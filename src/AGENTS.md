@@ -203,7 +203,7 @@ Debug builds of `src/WebUI` (without `SkipNSwag`) write `wwwroot/api/specificati
 6. `UseRouting()` - explicit, after the path base. Without it `WebApplication` adds routing at the start of the pipeline, before `/app` is stripped, and no endpoint matches
 7. `UseStaticFiles()` (the SPA build in `wwwroot`), `UseAuthentication()`, `UseAuthorization()`, then the endpoints, `UseEventualConsistencyMiddleware()`, `MapDefaultEndpoints()` and `MapFallbackToFile("index.html")`
 
-`UsePathBase` alone still lets `/api/...` through at the root; the terminal marketing branch is what returns 404 there. Endpoints mapped by shared code also move under `/app` (the Development-only `/alive` is `/app/alive`); middleware placed before step 4 stays at the root. The marketing files are linked `Content` in `WebUI.csproj`; when the folder is missing (tools that start the app at build time) the branch uses an empty file provider and returns 404.
+`UsePathBase` alone still lets `/api/...` through at the root; the terminal marketing branch is what returns 404 there. Endpoints mapped by shared code also move under `/app` (the Development-only `/alive` is `/app/alive`); middleware placed before step 4 stays at the root. The marketing files are linked `Content` in `WebUI.csproj`; when the folder is missing (tools that start the app at build time) the branch uses an empty file provider and returns 404, and logs a startup warning naming the expected path unless `BuildTimeTools.IsRunning` (the same build-time tool check the health checks use).
 
 ## Specifications
 
