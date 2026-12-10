@@ -26,7 +26,8 @@ template="$(dirname "${BASH_SOURCE[0]}")/../create-pr-environment.bicep"
 # The image the slot ran before, if it exists. If it is the same image, the deployment below
 # changes nothing and does not restart the slot.
 before=""
-if printf '%s\n' "$(pr_slots)" | grep -qx "$slot"; then
+slots=$(pr_slots)
+if printf '%s\n' "$slots" | grep -qx "$slot"; then
   before=$(slot_linux_fx_version "$slot")
 fi
 

@@ -15,8 +15,13 @@ require_env AZURE_RESOURCE_GROUP ACR_NAME APP_SERVICE_NAME PREVIEW_SQL_SERVER_NA
 slot="pr-$pr"
 database="northwind-pr-$pr"
 
+# Each listing on its own line, so set -e stops on an az error: an error is not "nothing there".
+slots=$(pr_slots)
+databases=$(pr_databases)
+all_tags=$(pr_image_tags)
+
 # The slot first, so nothing is connected to the database when it goes.
-if printf '%s\n' "$(pr_slots)" | grep -qx "$slot"; then
+if printf '%s\n' "$slots" | grep -qx "$slot"; then
   log "Deleting slot $slot"
   az webapp deployment slot delete --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
     --slot "$slot" --only-show-errors --output none
@@ -24,7 +29,7 @@ else
   log "No slot $slot"
 fi
 
-if printf '%s\n' "$(pr_databases)" | grep -qx "$database"; then
+if printf '%s\n' "$databases" | grep -qx "$database"; then
   log "Deleting database $database"
   az sql db delete --resource-group "$AZURE_RESOURCE_GROUP" --server "$PREVIEW_SQL_SERVER_NAME" \
     --name "$database" --yes --only-show-errors --output none
@@ -32,7 +37,7 @@ else
   log "No database $database"
 fi
 
-tags=$(pr_image_tags | grep -E "^pr-$pr-" || true)
+tags=$(printf '%s\n' "$all_tags" | grep -E "^pr-$pr-" || true)
 if [ -z "$tags" ]; then
   log "No image tags pr-$pr-*"
 fi

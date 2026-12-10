@@ -82,30 +82,49 @@ EOF
   rm -rf "$dir"
 }
 
+# The listings below return 1 when az fails, so a caller that assigns them on their own line
+# (x=$(pr_slots)) stops under set -e instead of taking an error for "nothing there".
+# PR numbers never start with 0: pr-0 or pr-007 is not a PR preview.
+
 # Names of the PR preview slots (pr-<n>), one per line.
 pr_slots() {
-  local name
-  az webapp deployment slot list --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
-    --query "[].name" --output tsv | while IFS= read -r name; do
-    # Some API versions return "<app>/<slot>"; keep the slot part.
-    name=${name##*/}
-    case "$name" in
-      pr-*[!0-9]* | pr-) ;;
-      pr-*) printf '%s\n' "$name" ;;
-    esac
-  done
+  local names
+  names=$(az webapp deployment slot list --resource-group "$AZURE_RESOURCE_GROUP" --name "$APP_SERVICE_NAME" \
+    --query "[].name" --output tsv) || return 1
+  # Some API versions return "<app>/<slot>"; keep the slot part.
+  printf '%s\n' "$names" | sed 's|.*/||' | grep -E '^pr-[1-9][0-9]*$' || true
+}
+
+# Names of every database on the preview server, one per line (master included).
+preview_databases() {
+  az sql db list --resource-group "$AZURE_RESOURCE_GROUP" --server "$PREVIEW_SQL_SERVER_NAME" \
+    --query "[].name" --output tsv
 }
 
 # Names of the PR preview databases (northwind-pr-<n>) on the preview server, one per line.
 pr_databases() {
-  az sql db list --resource-group "$AZURE_RESOURCE_GROUP" --server "$PREVIEW_SQL_SERVER_NAME" \
-    --query "[].name" --output tsv | grep -E '^northwind-pr-[0-9]+$' || true
+  local names
+  names=$(preview_databases) || return 1
+  printf '%s\n' "$names" | grep -E '^northwind-pr-[1-9][0-9]*$' || true
 }
 
 # Tags of IMAGE_NAME in the registry that belong to PR previews (pr-<n>-<sha7>), one per line.
+# A registry without the repository yet (no image pushed) has no tags; any other error fails.
 pr_image_tags() {
-  az acr repository show-tags --name "$ACR_NAME" --repository "$IMAGE_NAME" --output tsv 2>/dev/null \
-    | grep -E '^pr-[0-9]+-' || true
+  local tags err status=0
+  err=$(mktemp)
+  tags=$(az acr repository show-tags --name "$ACR_NAME" --repository "$IMAGE_NAME" --output tsv 2>"$err") || status=$?
+  if [ "$status" -ne 0 ]; then
+    if grep -qiE 'NAME_UNKNOWN|not found|not known to registry' "$err"; then
+      rm -f "$err"
+      return 0
+    fi
+    cat "$err" >&2
+    rm -f "$err"
+    return 1
+  fi
+  rm -f "$err"
+  printf '%s\n' "$tags" | grep -E '^pr-[1-9][0-9]*-' || true
 }
 
 # Wait until https://<host>/version.txt is the expected version.
