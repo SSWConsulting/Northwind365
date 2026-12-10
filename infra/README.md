@@ -134,12 +134,23 @@ The custom domain is a manual setting. Bicep does not manage it, so a redeploy d
 
 ## Rollback
 
-- **Automatic:** a release whose production smoke test fails swaps back by itself (see First release).
-- **Fastest by hand: swap back.** After a release, the previous version is still in the staging slot. Swap again:
+- **Automatic:** a release whose production smoke test fails swaps back by itself (see First release). A rollback run does not.
+- **Fastest by hand: swap.** A swap exchanges the two slots, so first check what each one runs. The last run's final error says what happened, and each slot serves its commit:
+  ```bash
+  curl https://app-northwind365-<suffix>.azurewebsites.net/version.txt           # production
+  curl https://app-northwind365-<suffix>-staging.azurewebsites.net/version.txt   # staging
+  ```
+  - After a **successful release**, staging holds the release before it: swapping puts that back.
+  - After an **automatic swap back** (the run says "… so it was swapped back"), production already runs the previous release again and staging holds the *failed* one. Do not swap: that would put the failed release back in production. Fix forward, or use `image_tag` (below) to go back further.
+  - After a **failed rollback** (the run says "Rollback to …"), production runs the rollback target and staging holds the version that ran before it. Swap if you want that version back.
+
+  Then swap:
   ```bash
   az webapp deployment slot swap -g Northwind365 -n app-northwind365-<suffix> --slot staging --target-slot production
   ```
 - **Any earlier release:** **Actions → main-build-and-deploy → Run workflow** with `image_tag` = `sha-<full commit sha>` (from the ACR or an old run). It skips the build and the infrastructure, and releases that image through staging, the smoke test and the swap. The commit must be in `main`'s history, or the run refuses it before it deploys anything. Both smoke tests are the commit's own `infra/scripts/smoke-test.sh` (`infra/scripts/rollback-smoke-test.sh` takes it from git), because an older release can rightly fail today's checks; a commit from before that script existed only gets a `/version.txt` and `/health` check, with a warning. It works even when the last infrastructure deployment failed: the workflows find the resources by type, not from that deployment's outputs.
+  - **While a release runs**, a rollback you dispatch waits in the `azure-production` group: it is the one waiting run. If someone merges to `main` before it starts, that merge's release queues and cancels the rollback without a word (the run just shows as cancelled). Check that your rollback run started, and dispatch it again if it was cancelled, after that release finishes.
+  - The next push to `main` releases `main` again, on top of the rollback. Revert or fix the bad change before merging anything else.
 - **Database:** migrations are not rolled back. A rollback image runs against the newer schema, so migrations must be backward compatible (see Known limitations). Azure SQL point-in-time restore is the last resort.
 
 ## Cost
