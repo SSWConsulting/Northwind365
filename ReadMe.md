@@ -81,6 +81,21 @@ dotnet test
 
 The integration tests in `tests/WebUI.IntegrationTests` start SQL Server in Docker, so Docker must be running.
 
+The Aspire AppHost is for running locally only; the app is deployed as a container.
+
+### Run the container
+
+The image is built from publish output rather than compiled inside Docker. From the root directory:
+
+```bash
+infra/scripts/publish.sh                               # writes artifacts/publish/web and artifacts/publish/migrations
+docker compose -f docker/compose.smoke.yml up -d --build --wait  # SQL Server plus the app on http://localhost:8080
+infra/scripts/smoke-test.sh http://localhost:8080      # waits for the app, then checks the site
+docker compose -f docker/compose.smoke.yml down --volumes
+```
+
+The container's entrypoint runs the migration service (migrations, then seeding when `Seed__Enabled=true`) and then the web app. `/version.txt` returns the commit it was published from.
+
 ### Project layout
 
 ```
@@ -92,10 +107,12 @@ src/
   WebUI/          Minimal API endpoints, OpenAPI, hosts the Angular app under /app
     ClientApp/     Angular SPA
 tools/
-  AppHost/         Aspire orchestration
+  AppHost/         Aspire orchestration (local only)
   MigrationService/ Migrations and seeding
 tests/
   Architecture.Tests/  Domain.UnitTests/  WebUI.IntegrationTests/
+docker/            Container entrypoint and the smoke-test compose file
+infra/scripts/     Publish and smoke-test scripts
 docs/adr/          Architecture decision records
 ```
 
@@ -108,7 +125,7 @@ dotnet ef migrations add <Name> --context NorthwindDbContext --project ./src/Inf
 dotnet ef migrations add <Name> --context NorthwindIdentityDbContext --project ./src/Infrastructure --startup-project ./src/WebUI --output-dir ./Identity/Migrations
 ```
 
-Migrations are applied by the Aspire migration service, not when the web app starts.
+Migrations are applied by the migration service (through Aspire locally, by the container's entrypoint when deployed), not when the web app starts. Keep them backward compatible: a new release migrates the database while the previous release is still serving from it.
 
 The .NET 11 upgrade reset the migrations to a fresh `Initial` migration per context, so a database created before the upgrade cannot be migrated forward and has to be recreated; for the local Aspire database, run the "Drop Database" command on the `Northwind` resource in the Aspire dashboard (registered by `WithDropDatabaseCommand` in `tools/AppHost`), then restart the `migrations` resource (or run `aspire run` again) so the migration service creates and migrates it again.
 

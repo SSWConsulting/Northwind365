@@ -13,16 +13,19 @@ src/
 ├── WebUI/          # Minimal API endpoints, OpenAPI, hosts the Angular SPA; serves the app under /app
 │   └── ClientApp/   # Angular SPA and its generated TypeScript API client
 tools/
-├── AppHost/         # .NET Aspire orchestration
-├── MigrationService/ # Runs EF Core migrations and development seeding
+├── AppHost/         # .NET Aspire orchestration (local only)
+├── MigrationService/ # Runs EF Core migrations and seeding (Aspire locally, the container entrypoint when deployed)
 tests/
 ├── Architecture.Tests/
 ├── Domain.UnitTests/
 ├── WebUI.IntegrationTests/
+docker/              # Container entrypoint, CI smoke-test compose file and its row-count helper
+infra/scripts/       # publish.sh, smoke-test.sh (shared by CI and the deployment workflows)
+Dockerfile           # Runtime-only image built from publish output
 ```
 
-- `tools/AppHost/AppHost.cs` wires SQL Server (a persistent container locally), the `migrations` project and the `api` project, which waits for migrations to complete.
-- `tools/MigrationService/Worker.cs` migrates Identity then Northwind, then seeds in Development and exits.
+- `tools/AppHost/AppHost.cs` wires SQL Server (a persistent container locally), the `migrations` project and the `api` project, which waits for migrations to complete. It is for local runs only: nothing is deployed from it.
+- `tools/MigrationService/Worker.cs` migrates Identity then Northwind, then seeds when `Seed:Enabled` is true (unset: only in Development) and exits. It creates a missing database unless `Database:CreateIfMissing` is false. Seeding holds a SQL Server app lock, so two instances cannot seed at once.
 
 **Dependency Flow**: WebUI → Application → Domain ← Infrastructure
 
@@ -38,6 +41,12 @@ aspire run
 
 Aspire provisions SQL Server, runs the MigrationService (migrates both contexts, seeds in Development), then starts the API. In Development the seeder creates one login per seeded employee: `<firstname>.<lastname>@northwind` (lower case) with password `Northwind1!` (see `NorthwindDbContextInitializer.SeedUsersAsync`). On the API's HTTPS address (`https://localhost:44376` locally): the marketing site at `/`, the SPA at `/app/` (in Development SpaProxy redirects `/app/` to `ng serve` at `https://localhost:44427/app/`), the Scalar API reference at `/app/scalar/v1` and the OpenAPI document at `/app/openapi/v1.json`. `/health` stays at the root. The Aspire dashboard links all three pages.
 
+## Container
+
+The app ships as one runtime-only image. Nothing is compiled in the `Dockerfile`: `infra/scripts/publish.sh` runs `dotnet publish` (Release, `-p:UseAppHost=false`) on the host and writes `artifacts/publish/web/` (`Northwind.WebUI.dll` with the SPA in `wwwroot/` and the marketing site in `MarketingSite/`) and `artifacts/publish/migrations/` (`MigrationService.dll`), then writes the commit SHA to `web/MarketingSite/version.txt`, served at `/version.txt`. The `Dockerfile` copies those folders to `/app` and `/migrations` on `mcr.microsoft.com/dotnet/aspnet:11.0` and runs as the non-root `app` user on port 8080. `.dockerignore` is an allow-list, so `docker build` needs the publish output first.
+
+`docker/entrypoint.sh` runs the migrator from `/migrations`, then `exec`s the web app from `/app` (each from its own folder, which is the host's content root). A failed migration exits non-zero and stops the container before the web app starts. The two migrator settings, as environment variables: `Seed__Enabled=true` seeds outside Development (the demo data and logins above); `Database__CreateIfMissing=false` makes a missing database an error instead of creating it, for databases provisioned separately. `infra/scripts/smoke-test.sh <base-url> [expected-version]` checks a running site; CI runs it against `docker/compose.smoke.yml` (SQL Server plus the image), restarts the app and checks the seed did not run again.
+
 ## Site layout: marketing site at `/`, application under `/app`
 
 `src/WebUI/Program.cs` serves `src/MarketingSite/` (copied to `<output>/MarketingSite` as linked `Content` in `WebUI.csproj`, `README.md` excluded) for every path outside `/app`, with `404.html` for unknown paths, and serves everything else under the `/app` path base (`SitePaths.App` in `src/WebUI/Extensions/MarketingSiteExt.cs`). Routes are not prefixed: endpoints stay `/api/...` in code, in the OpenAPI path keys and in the generated client, and the path base adds `/app` in front. The site is served from the build output, so an edit under `src/MarketingSite/` shows only after the next build (and a deleted file stays in `bin` until a clean). The marketing responses carry a `Content-Security-Policy` that allows no inline script and no third-party script except Google's tag. The pipeline order is a rule, see `src/AGENTS.md`, and the decision is in `docs/adr/20261210-serve-the-marketing-site-at-the-root-and-the-application-under-app.md`.
@@ -51,7 +60,7 @@ Both use the same database and connection name (`Northwind`) and share `__EFMigr
 
 ## Angular SPA and TypeScript client
 
-The SPA lives in `src/WebUI/ClientApp` (Angular 21, built with the esbuild-based `@angular/build:application` builder; unit tests use Karma and Jasmine through `@angular/build:karma`) and is served by the WebUI under `/app/` (SpaProxy in Development). Its base href is `/app/` (`baseHref` in `angular.json` and `<base href>` in `src/index.html`; keep both in step with `SitePaths.App`); `app.module.ts` derives `API_BASE_URL` from the base href (`/app`), so the generated client calls `/app/api/...`. `proxy.conf.js` forwards `/app/api`, `/app/openapi` and `/app/scalar` from `ng serve` to the WebUI. Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files. `dotnet publish` of `src/WebUI` runs `npm install` and `npm run build` in `ClientApp` and copies `ClientApp/dist` (`outputPath` in `angular.json`: `base` is `dist` and `browser` is `""`, so the files land directly in `dist/` rather than `dist/browser/`) into the published `wwwroot`; it fails if the build wrote no `dist/index.html`, so keep the two paths in step.
+The SPA lives in `src/WebUI/ClientApp` (Angular 21, built with the esbuild-based `@angular/build:application` builder; unit tests use Karma and Jasmine through `@angular/build:karma`) and is served by the WebUI under `/app/` (SpaProxy in Development). Its base href is `/app/` (`baseHref` in `angular.json` and `<base href>` in `src/index.html`; keep both in step with `SitePaths.App`); `app.module.ts` derives `API_BASE_URL` from the base href (`/app`), so the generated client calls `/app/api/...`. `proxy.conf.js` forwards `/app/api`, `/app/openapi` and `/app/scalar` from `ng serve` to the WebUI. Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files. `dotnet publish` of `src/WebUI` runs `npm ci` and `npm run build` in `ClientApp` and copies `ClientApp/dist` (`outputPath` in `angular.json`: `base` is `dist` and `browser` is `""`, so the files land directly in `dist/` rather than `dist/browser/`) into the published `wwwroot`; it fails if the build wrote no `dist/index.html`, so keep the two paths in step.
 
 ## Authentication
 
