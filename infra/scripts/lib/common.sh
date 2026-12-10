@@ -150,10 +150,23 @@ wait_for_version() {
 # same site is in progress (HTTP 409 Conflict). PR preview jobs and the daily sweep can touch slots
 # of the site while a release swaps or deploys the infrastructure. Any other error fails at once.
 # stdout passes through, so x=$(retry_on_conflict az ...) works; stderr is shown on every attempt.
-# Optional: RETRY_ATTEMPTS (default 5), RETRY_WAIT_SECONDS (default 20; the wait grows by it each
-# time: 20s, 40s, 60s, 80s).
+# Optional: RETRY_ATTEMPTS (attempts in all, a whole number from 1, default 5), RETRY_WAIT_SECONDS
+# (a whole number from 0, default 20; the wait grows by it each time: 20s, 40s, 60s, 80s). Any
+# other value, empty included, falls back to the default with a warning.
 retry_on_conflict() {
-  local attempts=${RETRY_ATTEMPTS:-5} step=${RETRY_WAIT_SECONDS:-20} attempt=1 status err
+  local attempts step attempt=1 status err
+  attempts=${RETRY_ATTEMPTS-5}
+  if ! [[ "$attempts" =~ ^[0-9]+$ ]] || [ "$((10#$attempts))" -lt 1 ]; then
+    log "::warning::RETRY_ATTEMPTS is '$attempts', not a whole number from 1: using 5."
+    attempts=5
+  fi
+  attempts=$((10#$attempts))
+  step=${RETRY_WAIT_SECONDS-20}
+  if ! [[ "$step" =~ ^[0-9]+$ ]]; then
+    log "::warning::RETRY_WAIT_SECONDS is '$step', not a whole number from 0: using 20."
+    step=20
+  fi
+  step=$((10#$step))
   err=$(mktemp)
   while :; do
     status=0
