@@ -7,7 +7,13 @@ name: pr-deploy-command
 #   validate  gate: commenter has write access, PR is open and from a branch in this repo.
 #   build     the only job that runs PR code. No secrets, read-only token.
 #   deploy    trusted: default-branch scripts and Dockerfile, the PR build is only data.
-#             Azure login, image, Bicep, smoke test, comment.
+#             Reads the PR again, then Azure login, image, Bicep, smoke test, comment.
+#
+# Caches: the build job runs PR code for an issue_comment event, so its cache scope is the default
+# branch, and that code can get the runtime token and write Actions cache entries whatever this
+# workflow says. So never restore an Actions cache in template-build.yml or in any job on the
+# release path (main-build-and-deploy). build-and-test.yml's NuGet cache holds no secrets, but a
+# /deploy build could poison it.
 #
 # issue_comment runs do not show in the PR's checks, so results are posted as comments.
 # There is no workflow-level concurrency: a stray comment must not cancel a deploy. The deploy
@@ -142,6 +148,7 @@ jobs:
           gh api "repos/$REPO/issues/$PR/comments" --silent \
             -f body="❌ \`/deploy\` could not start. See the [workflow run]($RUN_URL)."
 
+  # Runs PR code. No secrets and a read-only token, but it can write Actions cache entries (see the top).
   build:
     name: Build PR
     needs: validate

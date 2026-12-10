@@ -30,6 +30,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Never restore an Actions cache here or in template-build.yml: a /deploy build of PR code can
+  # write cache entries in the default branch's scope (see pr-deploy-command.yml).
   build:
     name: Build
     if: vars.AZURE_DEPLOY_ENABLED == 'true' && inputs.image_tag == ''

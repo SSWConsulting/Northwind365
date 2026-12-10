@@ -185,23 +185,35 @@ Container logs: `az webapp log download -g <rg> -n <app> [--slot <slot>] --log-f
 
 Comment `/deploy` on a pull request to deploy it to its own preview. Comment `/deploy <sha>` (7 or more characters) to deploy only if the PR head is still that commit. The bot replies with the URL.
 
-**Who can use it.** People with write access to the repository, on open PRs from a branch in this repository into `main`. Fork PRs are refused: their code never runs with Azure credentials. Maintainers can also run **Actions → pr-deploy-command → Run workflow** with the PR number.
+**Who can use it.** People with write access to the repository, on open PRs from a branch in this repository into `main`. Fork PRs are refused: their code never runs with Azure credentials. People with write access can also run **Actions → pr-deploy-command → Run workflow** with the PR number.
+
+**Review the commit before you comment `/deploy`.** The preview runs that code in Azure, as the PR identity, on the production plan. Use `/deploy <sha>` if someone else may push to the branch: the run then refuses any other head.
 
 **What it creates.** A slot `pr-<n>` on the web app, at `https://app-northwind365-<suffix>-pr-<n>.azurewebsites.net`. Also a database `northwind-pr-<n>` on the preview SQL server, seeded with demo data, and an image tag `pr-<n>-<sha7>`. The slot runs as the PR identity, which cannot reach the production database. `/deploy` again updates the same preview.
 
 **How it stays safe** (`.github/workflows/pr-deploy-command.yml`):
 
 1. `validate` uses [comment-command-gate](https://github.com/SSWConsulting/comment-command-gate). It checks the commenter's role and that the PR is open and from a branch in this repository. It also records the head commit at that moment.
-2. `build` checks out that commit and publishes it. It is the only job that runs PR code. It has no secrets and a read-only token.
-3. `deploy` checks out `main`, not the PR. It downloads the build output as data, packages it with `main`'s Dockerfile and deploys it with Bicep (`create-pr-environment.bicep`). It waits for `/version.txt`, runs the smoke test and comments the URL.
+2. `build` checks out that commit and publishes it. It is the only job that runs PR code. It has no secrets and a read-only token. It *can* write Actions cache entries (see "Caches" below).
+3. `deploy` checks out `main`, not the PR. It reads the PR again first (`infra/scripts/pr-recheck.sh`): if the PR closed during the build, it removes the preview and stops; if the head moved on, it comments that it is not deploying the older commit and stops. Then it downloads the build output as data, packages it with `main`'s Dockerfile and deploys it with Bicep (`create-pr-environment.bicep`). It waits for `/version.txt` and runs the smoke test. It reads the PR once more before it comments the URL, so a PR that closed during the deployment is torn down at once.
 4. If any job fails, `notify-failure` comments with a link to the run. `issue_comment` runs don't show in the PR's checks.
 
-At most **3** previews run at once (`MAX_PR_SLOTS` in `.github/.env`). They share the production plan. A fourth PR gets a "no free slot" comment. A PR that already has a preview can always redeploy.
+**Caches.** The build job runs PR code for an `issue_comment` event, so its cache scope is the default branch, and that code can get the runtime token and write Actions cache entries whatever the workflow says. The rule that keeps this harmless: **never restore an Actions cache in `template-build.yml` or in any job on the release path.** The release build restores none today. `build-and-test.yml`'s NuGet cache holds no secrets, but a `/deploy` build could poison it.
+
+At most **3** previews run at once (`MAX_PR_SLOTS` in `.github/.env`). A fourth PR gets a "no free slot" comment. A PR that already has a preview can always redeploy.
+
+**Shared, on purpose.** Every preview runs as the one PR identity, and that identity is the Entra admin of the one preview SQL server. Code in a preview can therefore read or change other previews' databases, and create a database on that server (at any size, and so at any cost) that no workflow removes. Only people with write access can deploy a preview, which is what limits this. The daily sweep fails with an error naming any database on the preview server that is not `master` or `northwind-pr-<n>`; it does not delete it. The stronger option, one SQL server and one identity per PR, was considered and not taken: it adds an identity, a role assignment and a server to every preview, for a demo whose previews only trusted people can start.
+
+**Other residual risks.**
+
+- Previews share the production plan: a busy or hostile preview takes CPU, memory and outbound connections (SNAT ports) from production.
+- Previews write to the same Application Insights as production.
+- Two PRs that deploy at the same moment can both pass the slot check, so the cap can be exceeded by one.
 
 **Clean-up.**
 
-- When a PR closes or merges, `pr-close-delete-env.yml` deletes its slot and database and removes its image tags. Run it by hand (with the PR number) to remove the preview of an open PR.
-- Every night, `daily-pr-preview-cleanup.yml` (`infra/scripts/pr-env-sweep.sh`) catches anything left over. It removes previews of closed PRs, old image tags of open PRs, and untagged images over a day old.
+- When a PR closes or merges, `pr-close-delete-env.yml` deletes its slot and database and removes its image tags, whatever branch the PR targets by then. Run it by hand (with the PR number) to remove the preview of an open PR.
+- Every night, `daily-pr-preview-cleanup.yml` (`infra/scripts/pr-env-sweep.sh`) catches anything left over. It removes previews of closed PRs, old image tags of open PRs, and untagged images over a day old (only when every manifest has a `mediaType`, so an index can be ruled out). One PR that fails to clean up does not stop the others; the run fails at the end if anything failed.
 
 From a terminal (after `eval "$(infra/scripts/azure-context.sh)"` and loading `.github/.env`):
 
@@ -214,7 +226,9 @@ GITHUB_REPOSITORY=SSWConsulting/Northwind365 infra/scripts/pr-env-sweep.sh
 
 | Symptom | Fix |
 |---|---|
-| No reply to `/deploy` | The comment must start with `/deploy`. Check `AZURE_DEPLOY_ENABLED` is `true`. A closed PR gets no reply. Look at Actions → pr-deploy-command. |
+| No reply to `/deploy` | The comment must be `/deploy`, or start with `/deploy` and a space or a new line. Check `AZURE_DEPLOY_ENABLED` is `true`. A closed PR gets no reply. Look at Actions → pr-deploy-command. |
+| "Not deploying `<sha>`: the PR head is now …" | Someone pushed while it built. | Check the new commits, then comment `/deploy` again. |
+| Daily sweep fails: "a database … that is not a PR preview's" | A database on the preview server that no PR owns. | Find out who made it, then delete it by hand (the error has the command). |
 | "needs write access" | Ask a maintainer to comment `/deploy`. |
 | "No PR preview slot is free" | Close an old PR, or run pr-close-delete-env for it. |
 | Preview shows "Login failed" | The same SQL `sid` issue as production (Troubleshooting). It affects the preview server too. |

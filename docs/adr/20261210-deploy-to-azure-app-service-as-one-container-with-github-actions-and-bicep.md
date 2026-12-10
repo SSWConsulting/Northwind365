@@ -49,6 +49,9 @@ This replaces the Aspire AppHost publish path. The AppHost becomes local orchest
 - ✅ Every release is tested on staging with the production configuration before the swap, and rollback is a swap or an earlier tag
 - ✅ No secrets in the repository or in GitHub apart from three IDs; SQL and ACR use managed identities
 - ✅ PR code never runs with Azure credentials or a write token in GitHub Actions
+- ❌ PR code can write Actions cache entries: the `/deploy` build runs it for an `issue_comment` event, whose cache scope is the default branch, and code in a job can get the runtime token whatever the workflow says. So no job on the release path, `template-build.yml` included, may restore an Actions cache. `build-and-test.yml`'s NuGet cache holds no secrets, but a `/deploy` build could poison it
+- ❌ All PR previews share one identity and one preview SQL server, and that identity is the server's admin: a preview can read or change other previews' databases, or create a database that nothing removes (a cost exposure). Only people with write access can deploy a preview; the daily sweep reports any stray database. One server and one identity per PR is the stronger option, not taken
+- ❌ Previews run on the production plan (CPU, memory, SNAT ports) and write to the production Application Insights, and two simultaneous `/deploy`s can exceed the slot cap by one
 - ✅ The whole setup is in the repository and reviewable; an admin needs one script
 - ❌ Staging and production share the production database, so migrations must be backward compatible between the staging start and the swap
 - ❌ Data Protection keys live in the container, so every deploy signs users out, and the app cannot scale past one instance until the keys are persisted
