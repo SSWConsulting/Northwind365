@@ -15,6 +15,7 @@ public class AnonymousAccessTests(TestingDatabaseFixture fixture) : IntegrationT
     [InlineData("/api/customers")]
     [InlineData("/api/customers/download")]
     [InlineData("/api/categories")]
+    [InlineData("/api/orders")]
     public async Task Request_WithoutBearerToken_ShouldReturnUnauthorized(string url)
     {
         // Arrange

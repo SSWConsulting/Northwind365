@@ -56,6 +56,7 @@ app
 
 app.MapCategoryEndpoints();
 app.MapCustomerEndpoints();
+app.MapOrderEndpoints();
 app.MapProductEndpoints();
 app.UseEventualConsistencyMiddleware();
 
