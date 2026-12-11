@@ -29,7 +29,7 @@ Solution file: `Northwind.slnx`. Root namespaces and assemblies are `Northwind.<
 
 ## Running the Solution
 
-Requires the .NET 11 SDK, Docker (SQL Server container), Node.js (`^20.19.0 || ^22.12.0 || >=24.0.0`, the range Angular 21 supports) and the Aspire CLI.
+Requires the .NET 11 SDK, Docker (SQL Server container), Node.js (`^22.22.2 || ^24.15.0 || >=26.0.0`: Angular 21 allows `^20.19.0`, but the patched `tar` and `node-gyp` the `overrides` force need Node 22 or later) and the Aspire CLI.
 
 ```bash
 aspire run
@@ -46,7 +46,7 @@ Both use the same database and connection name (`Northwind`) and share `__EFMigr
 
 ## Angular SPA and TypeScript client
 
-The SPA lives in `src/WebUI/ClientApp` (Angular 21, built with the esbuild-based `@angular/build:application` builder; unit tests use Karma and Jasmine through `@angular/build:karma`) and is served by the WebUI (SpaProxy in Development). Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files. `dotnet publish` of `src/WebUI` runs `npm install` and `npm run build` in `ClientApp` and copies `ClientApp/dist` (`outputPath` in `angular.json`: `base` is `dist` and `browser` is `""`, so the files land directly in `dist/` rather than `dist/browser/`) into the published `wwwroot`; it fails if the build wrote no `dist/index.html`, so keep the two paths in step.
+The SPA lives in `src/WebUI/ClientApp` (Angular 21, built with the esbuild-based `@angular/build:application` builder; unit tests run on Vitest with jsdom through `@angular/build:unit-test`; there is no zone.js ProxyZone under Vitest, so use `async`/`await` in specs instead of `waitForAsync`) and is served by the WebUI (SpaProxy in Development). Do not hand-edit `src/WebUI/ClientApp/src/app/northwind-traders-api.ts` or `src/WebUI/wwwroot/api/specification.json`: both are generated. A Debug build of `src/WebUI` writes the OpenAPI document and then regenerates the client with NSwag. Pass `-p:SkipNSwag=True` to skip generation; Release builds never regenerate. After changing an endpoint, DTO or `WithName`, build WebUI in Debug and commit the regenerated files. `dotnet publish` of `src/WebUI` runs `npm install` and `npm run build` in `ClientApp` and copies `ClientApp/dist` (`outputPath` in `angular.json`: `base` is `dist` and `browser` is `""`, so the files land directly in `dist/` rather than `dist/browser/`) into the published `wwwroot`; it fails if the build wrote no `dist/index.html`, so keep the two paths in step. The `overrides` in `package.json` force patched versions of `tar`, `node-gyp`, `glob`, `minimatch` (under `@angular/cli`) and `beasties` (under `@angular/build`) while Angular stays on 21; drop each one once Angular ships a fixed version.
 
 ## Authentication
 
