@@ -43,6 +43,7 @@
   },
   "overrides": {
     "tar": "^8.0.2",
+    "node-gyp": "^13.2.0",
     "glob@^13": "^14.0.6",
     "minimatch@^10": "^11.0.8",
     "beasties": "^0.5.7"
